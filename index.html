@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>musilingo</title>
+<meta name="description" content="Entrená tu oído musical jugando: intervalos, grados, acordes, escalas, dictado y canto. 5-10 minutos por día.">
+<meta name="theme-color" content="#7048E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="musilingo">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/img/trino.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<style>
+@font-face {
+  font-family: "Nunito";
+  src: url("assets/fonts/nunito-latin-wght.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+:root {
+  --bg: #F7F5FC; --card: #FFFFFF; --ink: #1E1B3A; --muted: #6B6890; --line: #E4E0F2;
+  --primary: #7048E8; --primary-d: #5530C4; --primary-soft: #EFEAFF; --on-primary: #FFFFFF;
+  --ok: #1FA866; --ok-d: #15804D; --ok-soft: #E3F7EC;
+  --bad: #E5484D; --bad-d: #B8333A; --bad-soft: #FDE8E9;
+  --gold: #FFC23D; --gold-d: #E0A21B; --fire: #FF8A1F; --lock: #D3CFE3; --lock-d: #B3AFCB;
+  --key-w: #FFFFFF; --key-b: #2A2650;
+  --shadow: 0 1px 2px rgba(30, 27, 58, .06), 0 4px 16px rgba(30, 27, 58, .06);
+  --radius: 18px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14112B; --card: #1F1B3F; --ink: #F0EFFF; --muted: #A3A0C8; --line: #342F60;
+    --primary: #9273FF; --primary-d: #6A4BDB; --primary-soft: #2B2463; --on-primary: #FFFFFF;
+    --ok: #2BC27A; --ok-d: #1C8F58; --ok-soft: #163A2B;
+    --bad: #F2626A; --bad-d: #C2414A; --bad-soft: #3F1D26;
+    --lock: #3D3966; --lock-d: #2C2950; --key-w: #E9E6F7; --key-b: #0E0C20;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14112B; --card: #1F1B3F; --ink: #F0EFFF; --muted: #A3A0C8; --line: #342F60;
+  --primary: #9273FF; --primary-d: #6A4BDB; --primary-soft: #2B2463; --on-primary: #FFFFFF;
+  --ok: #2BC27A; --ok-d: #1C8F58; --ok-soft: #163A2B;
+  --bad: #F2626A; --bad-d: #C2414A; --bad-soft: #3F1D26;
+  --lock: #3D3966; --lock-d: #2C2950; --key-w: #E9E6F7; --key-b: #0E0C20;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.45 "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  min-height: 100dvh;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+p { margin: .5em 0; }
+.ic { width: 1.2em; height: 1.2em; vertical-align: -0.22em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+.center { text-align: center; }
+
+/* ---------- layout ---------- */
+#app { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+.screen { flex: 1; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.screen.full { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: env(safe-area-inset-top); }
+.logo { font-weight: 900; font-size: 1.55rem; letter-spacing: -.02em; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+.logo .trino { width: 38px; height: 38px; }
+.chips { display: flex; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 2px solid var(--line); }
+.chip.fire .ic { color: var(--fire); }
+.chip.fire.off .ic { color: var(--lock-d); }
+.chip.xp .ic { color: var(--gold-d); }
+.card { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.section-title { font-size: 1.1rem; font-weight: 900; margin-top: 4px; }
+.row { display: flex; align-items: center; gap: 12px; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.head { display: flex; align-items: center; gap: 8px; padding-top: env(safe-area-inset-top); }
+.head h1 { font-size: 1.3rem; font-weight: 900; }
+
+/* bottom nav */
+.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--card); border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.nav.hide { display: none; }
+.nav-inner { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
+.nav button { background: none; border: 0; padding: 10px 2px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .72rem; font-weight: 800; color: var(--muted); }
+.nav button .ic { width: 26px; height: 26px; }
+.nav button.on { color: var(--primary); }
+
+/* ---------- buttons ---------- */
+.btn {
+  --b: var(--primary); --bd: var(--primary-d); --fg: var(--on-primary);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--b); color: var(--fg); border: 0; border-radius: 16px;
+  padding: 14px 20px; font-weight: 900; font-size: 1rem; letter-spacing: .04em; text-transform: uppercase;
+  box-shadow: 0 4px 0 var(--bd); transition: transform .06s, box-shadow .06s, filter .15s;
+  min-height: 52px; user-select: none;
+}
+.btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--bd); }
+.btn:disabled { --b: var(--lock); --bd: var(--lock-d); --fg: var(--muted); cursor: default; }
+.btn.block { width: 100%; }
+.btn.ok { --b: var(--ok); --bd: var(--ok-d); }
+.btn.bad { --b: var(--bad); --bd: var(--bad-d); }
+.btn.gold { --b: var(--gold); --bd: var(--gold-d); --fg: #3A2A00; }
+.btn.ghost { --b: var(--card); --bd: var(--line); --fg: var(--primary); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); }
+.btn.sm { min-height: 40px; padding: 8px 14px; font-size: .85rem; border-radius: 12px; }
+.btn.big { min-height: 64px; font-size: 1.15rem; }
+.linkbtn { background: none; border: 0; color: var(--primary); font-weight: 800; padding: 6px 0; }
+.iconbtn { background: none; border: 0; padding: 8px; border-radius: 12px; color: var(--muted); display: inline-flex; }
+.iconbtn .ic { width: 26px; height: 26px; }
+.pl { display: inline-flex; align-items: center; gap: 4px; border: 2px solid var(--line); background: var(--primary-soft); color: var(--primary); border-radius: 999px; padding: 2px 10px; font-weight: 800; font-size: .88rem; margin: 2px 0; box-shadow: 0 2px 0 var(--line); }
+.pl:active { transform: translateY(2px); box-shadow: none; }
+
+.seg { display: flex; background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; border: 0; background: none; border-radius: 10px; padding: 8px 6px; font-weight: 800; color: var(--muted); font-size: .92rem; }
+.seg button.on { background: var(--card); color: var(--primary); box-shadow: var(--shadow); }
+.switch { width: 52px; height: 30px; border-radius: 999px; background: var(--lock); border: 0; position: relative; flex: none; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.switch.on { background: var(--ok); }
+.switch.on::after { transform: translateX(22px); }
+.tog { border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 7px 12px; font-weight: 800; color: var(--muted); }
+.tog.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.bar { height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 999px; background: var(--gold); transition: width .4s; }
+.bar.ok > i { background: var(--ok); }
+.bar.pr > i { background: var(--primary); }
+
+/* ---------- Trino ---------- */
+.trino { display: block; overflow: visible; }
+.trino .note { animation: float 2.4s ease-in-out infinite; transform-origin: center; }
+@keyframes float { 0%, 100% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(-4px); opacity: .7; } }
+.bubble { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; font-weight: 700; }
+.mascot-row { display: flex; align-items: flex-end; gap: 10px; }
+.mascot-row .trino { width: 72px; height: 72px; flex: none; }
+
+/* ---------- ruta de lecciones ---------- */
+.goal { display: flex; align-items: center; gap: 14px; }
+.goal .trino { width: 58px; height: 58px; flex: none; }
+.unit { border-radius: var(--radius); overflow: hidden; border: 2px solid var(--line); background: var(--card); }
+.unit-head { padding: 14px 16px; color: #fff; display: flex; gap: 12px; align-items: center; }
+.unit-head .em { font-size: 1.8rem; }
+.unit-head h2 { font-size: 1.15rem; font-weight: 900; }
+.unit-head p { margin: 2px 0 0; font-size: .85rem; opacity: .92; }
+.path { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 8px 14px; }
+.node { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; }
+.node .dot { width: 70px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; color: #fff; background: var(--c); box-shadow: 0 6px 0 rgba(0,0,0,.22); transition: transform .08s; }
+.node:active .dot { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.22); }
+.node.todo .dot { background: var(--lock); color: var(--muted); }
+.node.next .dot { background: var(--c); animation: pulse 1.6s infinite; }
+@keyframes pulse { 0%, 100% { outline: 0 solid transparent; } 50% { outline: 6px solid color-mix(in srgb, var(--c) 30%, transparent); } }
+.node .lt { font-weight: 800; font-size: .88rem; max-width: 180px; text-align: center; }
+.node .st { font-size: .85rem; letter-spacing: 1px; color: var(--gold-d); min-height: 1.1em; }
+.node .st .no { color: var(--lock); }
+
+/* ---------- lección / teoría ---------- */
+.theory { line-height: 1.6; }
+.theory ul { padding-left: 20px; }
+.theory li { margin: 4px 0; }
+
+/* ---------- ejercicio ---------- */
+.play-top { display: flex; align-items: center; gap: 10px; padding-top: env(safe-area-inset-top); }
+.play-top .bar { flex: 1; }
+.counter { font-weight: 900; color: var(--muted); font-variant-numeric: tabular-nums; }
+.prompt { font-size: 1.15rem; font-weight: 800; }
+.listen { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0; }
+.bigplay { width: 112px; height: 112px; border-radius: 50%; border: 0; background: var(--primary); color: #fff; box-shadow: 0 6px 0 var(--primary-d); display: grid; place-items: center; transition: transform .06s; }
+.bigplay .ic { width: 48px; height: 48px; fill: currentColor; stroke: none; margin-left: 6px; }
+.bigplay:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--primary-d); }
+.bigplay.playing { animation: ring 1s infinite; }
+@keyframes ring { 0% { box-shadow: 0 6px 0 var(--primary-d), 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent); } 100% { box-shadow: 0 6px 0 var(--primary-d), 0 0 0 22px transparent; } }
+.subplay { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.opts.one { grid-template-columns: 1fr; }
+.opt { border: 2px solid var(--line); background: var(--card); border-radius: 16px; padding: 14px 10px; font-weight: 800; font-size: 1.02rem; box-shadow: 0 4px 0 var(--line); min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: transform .06s; }
+.opt small { font-weight: 700; color: var(--muted); font-size: .75rem; }
+.opt:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.opt.right { border-color: var(--ok); background: var(--ok-soft); color: var(--ok-d); box-shadow: 0 4px 0 var(--ok); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad-d); box-shadow: 0 4px 0 var(--bad); }
+.opt.dim { opacity: .75; }
+.opt .k { font-size: .7rem; color: var(--muted); font-weight: 800; }
+.hint { text-align: center; font-size: .85rem; color: var(--muted); }
+
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); animation: up .18s ease-out; }
+.sheet-inner { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.sheet.ok { background: var(--ok-soft); color: var(--ok-d); border-top: 2px solid var(--ok); }
+.sheet.bad { background: var(--bad-soft); color: var(--bad-d); border-top: 2px solid var(--bad); }
+.sheet h3 { font-size: 1.3rem; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+.sheet p { margin: 0; color: var(--ink); }
+@keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+.spacer { height: 210px; }
+
+/* dictado */
+.slots { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.slot { width: 56px; height: 56px; border-radius: 14px; border: 2px dashed var(--line); display: grid; place-items: center; font-weight: 900; font-size: 1rem; background: var(--card); }
+.slot.fill { border-style: solid; border-color: var(--primary); color: var(--primary); }
+.slot.given { border-style: solid; background: var(--primary-soft); color: var(--primary); }
+.slot.right { border: 2px solid var(--ok); background: var(--ok-soft); color: var(--ok-d); }
+.slot.wrong { border: 2px solid var(--bad); background: var(--bad-soft); color: var(--bad-d); }
+.slot small { display: block; font-size: .65rem; font-weight: 800; }
+.pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pad .opt { min-height: 54px; padding: 8px 4px; }
+
+/* canto */
+.meter { position: relative; height: 56px; border-radius: 14px; background: linear-gradient(90deg, var(--bad-soft), var(--ok-soft) 40%, var(--ok-soft) 60%, var(--bad-soft)); border: 2px solid var(--line); overflow: hidden; }
+.meter .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--ok); }
+.meter .needle { position: absolute; top: 6px; bottom: 6px; width: 10px; margin-left: -5px; border-radius: 6px; background: var(--ink); left: 50%; transition: left .08s linear; opacity: .25; }
+.meter .needle.on { opacity: 1; }
+.meter .needle.good { background: var(--ok); }
+.sing-note { font-size: 3rem; font-weight: 900; text-align: center; line-height: 1; }
+.sing-msg { text-align: center; font-weight: 900; font-size: 1.15rem; min-height: 1.5em; }
+.hold { height: 12px; }
+
+/* herramientas */
+.piano { position: relative; height: 180px; user-select: none; touch-action: none; }
+.piano .w, .piano .b { position: absolute; top: 0; border: 2px solid var(--line); border-radius: 0 0 10px 10px; display: flex; align-items: flex-end; justify-content: center; font-size: .7rem; font-weight: 800; padding-bottom: 6px; }
+.piano .w { background: var(--key-w); height: 100%; color: #6B6890; }
+.piano .b { background: var(--key-b); height: 60%; z-index: 2; color: #CFCBEA; border-color: var(--key-b); }
+.piano .on { background: var(--primary) !important; color: #fff !important; }
+.tuner-note { font-size: 4rem; font-weight: 900; text-align: center; line-height: 1; }
+canvas.trace { width: 100%; height: 220px; display: block; border-radius: 14px; background: var(--bg); border: 2px solid var(--line); }
+.lib-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.refs td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.refs { border-collapse: collapse; width: 100%; }
+
+/* progreso */
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stat { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 12px; }
+.stat b { display: block; font-size: 1.5rem; font-weight: 900; }
+.week { display: flex; align-items: flex-end; gap: 4px; height: 90px; }
+.week div { flex: 1; background: var(--primary-soft); border-radius: 6px 6px 2px 2px; position: relative; min-height: 4px; }
+.week div.today { background: var(--primary); }
+.week div.hit { background: var(--gold); }
+.acc-row { display: grid; grid-template-columns: 1fr 90px 44px; gap: 8px; align-items: center; font-size: .9rem; }
+.acc-row .bar { height: 10px; }
+details.fold { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+details.fold summary { font-weight: 900; cursor: pointer; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.result-big { font-size: 2.6rem; }
+.toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 800; z-index: 50; }
+
+@media (min-width: 720px) {
+  .opts { grid-template-columns: repeat(3, 1fr); }
+  .opts.two { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="nav" id="nav"><div class="nav-inner">
+  <button data-go="#/"><svg class="ic"><use href="#i-home"/></svg>Aprender</button>
+  <button data-go="#/practicar"><svg class="ic"><use href="#i-gym"/></svg>Practicar</button>
+  <button data-go="#/herramientas"><svg class="ic"><use href="#i-keys"/></svg>Herramientas</button>
+  <button data-go="#/progreso"><svg class="ic"><use href="#i-chart"/></svg>Progreso</button>
+  <button data-go="#/ajustes"><svg class="ic"><use href="#i-gear"/></svg>Ajustes</button>
+</div></nav>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></symbol>
+  <symbol id="i-gym" viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v9M12 4v16M16 4v9"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6M11 17V5M16 17v-9M21 17v-3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.5c.8 3.5 5.5 5.6 5.5 10.6a5.5 5.5 0 0 1-11 0c0-2.6 1.4-4.4 2.6-5.4.1 1.8.9 2.9 2 3.2-.2-3 0-5.8.9-8.4z" fill="currentColor"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+</svg>
+
+<script src="engine.js"></script>
+<script src="audio.js"></script>
+<script src="content/curso.js"></script>
+<script id="app-script">
+(function () {
+"use strict";
+const M = window.Musi, A = M.audio;
+const $ = (s, el = document) => el.querySelector(s);
+const app = $("#app"), nav = $("#nav");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ic = (n, cls = "") => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+
+/* ================= estado ================= */
+let S;
+try { S = M.store.migrate(JSON.parse(localStorage.getItem(M.store.KEY))); } catch (e) { S = M.store.defaults(); }
+function save() { try { localStorage.setItem(M.store.KEY, JSON.stringify(S)); } catch (e) { /* sin espacio */ } }
+function applySettings() {
+  const st = S.settings;
+  M.notation = st.notation;
+  A.timbre = st.timbre; A.tempo = st.tempo; A.setVolume(st.volume); A.sfxOff = !st.sfx;
+  if (st.theme === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", st.theme);
+}
+applySettings();
+const ctx = () => { const v = M.VOICES[S.settings.voice] || M.VOICES.media; return { lo: S.settings.lo, hi: S.settings.hi, voiceLo: v.lo, voiceHi: v.hi, stats: S.stats }; };
+const rnd = () => M.rng((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+
+/* ================= Trino, la mascota ================= */
+function trino(mood = "happy", cls = "") {
+  const eye = mood === "sad"
+    ? `<path d="M55 49 q5 -5 10 0" stroke="#1E1B3A" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="60" cy="47" r="5.5" fill="#1E1B3A"/><circle cx="62" cy="45" r="1.8" fill="#fff"/>`;
+  const note = mood === "sad" ? "" : `<g class="note"><path d="M88 22v14" stroke="var(--primary)" stroke-width="3" stroke-linecap="round"/><ellipse cx="85" cy="37" rx="4.5" ry="3.5" fill="var(--primary)"/><path d="M88 22q6 2 7 8" stroke="var(--primary)" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+  const beak = mood === "sing" || mood === "happy"
+    ? `<path d="M74 51 L88 49 L76 55 Z" fill="#FF8A1F"/><path d="M75 56 L86 59 L74 60 Z" fill="#E36E0A"/>`
+    : `<path d="M74 52 L88 56 L74 60 Z" fill="#FF8A1F"/>`;
+  return `<svg class="trino ${cls}" viewBox="0 0 100 100" aria-hidden="true">
+    <ellipse cx="48" cy="93" rx="24" ry="4" fill="currentColor" opacity=".08"/>
+    <path d="M42 82v9M54 82v9M38 91h8M50 91h8" stroke="#E36E0A" stroke-width="3" stroke-linecap="round"/>
+    <path d="M22 62 q-10 4 -14 14 q10 -2 18 -6z" fill="#E0A21B"/>
+    <ellipse cx="48" cy="58" rx="30" ry="27" fill="#FFC23D"/>
+    <ellipse cx="52" cy="67" rx="18" ry="14" fill="#FFE08A"/>
+    <path d="M30 58 q8 -10 22 -4 q-6 14 -22 4z" fill="#F2A71B"/>
+    <path d="M44 32 q2 -10 8 -12 q-2 6 1 9 q3 -7 9 -7 q-4 5 -3 11z" fill="#F2A71B"/>
+    ${eye}<circle cx="66" cy="57" r="4" fill="#FF8FA3" opacity=".6"/>${beak}${note}</svg>`;
+}
+
+/* ================= reproducción de ejemplos de la teoría ================= */
+function specEvents(spec) {
+  const [k, a, b] = spec.split(":"), root = 60;
+  switch (k) {
+    case "int": return M.intervalEvents(root, M.INT[a].st, b || "asc");
+    case "ch": return M.chordEventsQ(root, a, false);
+    case "cha": return M.chordEventsQ(root, a, true);
+    case "sc": return M.scaleEvents(root, M.SCALES[a].st);
+    case "cad": return M.cadence(0);
+    case "deg": { const c = M.cadence(0); return [...c, M.ev(M.endOf(c) + 0.4, 60 + M.degreeSt(+a), 1.2)]; }
+    case "cd": { const c = M.cadence(0); return [...c, ...M.shift(M.chordEvents(0, a, 0, null, 1.4).evs, M.endOf(c) + 0.5)]; }
+    case "pr": return M.progressionEvents(0, M.PROGRESSIONS[a].rn);
+    case "n": return M.seq(a.split(",").map(Number), 0.6, 0.65);
+  }
+  return [];
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-play]");
+  if (b) { e.preventDefault(); A.play(specEvents(b.dataset.play)); return; }
+  const g = e.target.closest("[data-go]");
+  if (g) { e.preventDefault(); A.sfx("tap"); location.hash = g.dataset.go; }
+});
+
+/* ================= router ================= */
+let cleanupFn = null;
+function route() {
+  if (cleanupFn) { cleanupFn(); cleanupFn = null; }
+  A.stop();
+  const sh = $("#sheet"); if (sh) sh.remove();
+  const h = location.hash || "#/";
+  const [, page, arg] = h.split("/");
+  nav.classList.toggle("hide", page === "jugar" || page === "fin");
+  for (const b of nav.querySelectorAll("button")) b.classList.toggle("on", b.dataset.go === "#/" + (page || ""));
+  window.scrollTo(0, 0);
+  if (page === "leccion") return renderLesson(arg);
+  if (page === "jugar") return SES ? renderPlay() : (location.hash = "#/");
+  if (page === "fin") return SES ? renderEnd() : (location.hash = "#/");
+  if (page === "practicar") return renderPractice(arg);
+  if (page === "herramientas") return renderTools(arg);
+  if (page === "progreso") return renderStats();
+  if (page === "ajustes") return renderSettings();
+  renderHome();
+}
+window.addEventListener("hashchange", route);
+
+/* ================= inicio: la ruta ================= */
+function chips() {
+  const st = M.liveStreak(S);
+  return `<div class="chips"><span class="chip fire ${st ? "" : "off"}" title="Racha">${ic("flame")}${st}</span><span class="chip xp" title="XP">${ic("zap")}${S.xp}</span></div>`;
+}
+function nextLesson() { return M.allLessons().find(l => !(S.lessons[l.id] && S.lessons[l.id].stars)); }
+function renderHome() {
+  const today = S.days[M.today()] || 0, goal = M.DAILY_GOAL;
+  const nx = nextLesson();
+  const weak = M.weakItems(S);
+  let html = `<div class="screen">
+    <div class="topbar"><div class="logo">${trino("happy")}musilingo</div>${chips()}</div>`;
+  if (!S.onboarded) {
+    html += `<div class="card stack"><div class="mascot-row">${trino("sing")}<div class="bubble">¡Hola! Soy <b>Trino</b>. Vamos a entrenar tu oído de a poquito, unos minutos por día.</div></div>
+      <p class="small muted">Antes de arrancar: ¿qué voz tenés? Así las notas para cantar te quedan cómodas (lo podés cambiar en Ajustes).</p>
+      <div class="seg" id="voiceSeg">${Object.entries(M.VOICES).map(([k, v]) => `<button data-v="${k}" class="${S.settings.voice === k ? "on" : ""}">${v.name.split(" (")[0]}</button>`).join("")}</div>
+      <p class="small muted">Usá auriculares si podés: se escucha mejor y el micrófono no se confunde con el parlante.</p>
+      <button class="btn block" id="startBtn">Empezar</button></div>`;
+  }
+  html += `<div class="card goal">${trino(today >= goal ? "sing" : "happy")}<div class="grow"><b>Meta del día</b> <span class="muted small">${Math.min(today, goal)}/${goal} XP</span>
+      <div class="bar ${today >= goal ? "ok" : ""}" style="margin-top:6px"><i style="width:${Math.min(100, today / goal * 100)}%"></i></div></div></div>`;
+  if (nx) html += `<button class="btn block big" data-go="#/leccion/${nx.id}">${ic("play")} Seguir: ${esc(nx.title)}</button>`;
+  if (weak.length >= 3) html += `<button class="btn ghost block" id="reviewBtn">${ic("redo")} Repasar lo flojo (${weak.length})</button>`;
+  M.course.units.forEach((u, ui) => {
+    const done = u.lessons.filter(l => S.lessons[l.id] && S.lessons[l.id].stars).length;
+    html += `<div class="unit" style="--c:${u.color}"><div class="unit-head" style="background:${u.color}"><span class="em">${u.icon}</span><div><h2>${ui + 1}. ${esc(u.title)}</h2><p>${esc(u.blurb)}</p><p><b>${done}/${u.lessons.length}</b> lecciones</p></div></div><div class="path">`;
+    u.lessons.forEach((l, li) => {
+      const L = S.lessons[l.id], stars = L ? L.stars : 0;
+      const off = [0, 50, 70, 30, -30, -70, -50][li % 7];
+      const state = stars ? "done" : (nx && nx.id === l.id ? "next" : "todo");
+      html += `<button class="node ${state}" style="transform:translateX(${off}px)" data-go="#/leccion/${l.id}"><span class="dot">${stars ? "★" : l.sing ? "🎤" : li + 1}</span>
+        <span class="lt">${esc(l.title)}</span><span class="st">${stars ? "★".repeat(stars) + `<span class="no">${"★".repeat(3 - stars)}</span>` : ""}</span></button>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `<p class="center small muted">Hecho con ♪ para entrenar el oído. Todo queda guardado en este dispositivo.</p></div>`;
+  app.innerHTML = html;
+  const sb = $("#startBtn");
+  if (sb) {
+    $("#voiceSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.settings.voice = b.dataset.v; save(); renderHome(); };
+    sb.onclick = () => { S.onboarded = true; save(); A.ensure(); location.hash = "#/leccion/" + M.allLessons()[0].id; };
+  }
+  const rb = $("#reviewBtn"); if (rb) rb.onclick = startReview;
+}
+
+/* ================= intro de la lección ================= */
+function renderLesson(id) {
+  const l = M.lesson(id);
+  if (!l) { location.hash = "#/"; return; }
+  const u = M.course.units[l.ui], L = S.lessons[id];
+  app.innerHTML = `<div class="screen">
+    <div class="head"><button class="iconbtn" data-go="#/">${ic("back")}</button><div class="grow"><div class="small muted">${u.icon} ${esc(u.title)} · lección ${l.li + 1}</div><h1>${esc(l.title)}</h1></div></div>
+    <div class="card theory">${l.intro}</div>
+    ${L ? `<p class="center small muted">Tu mejor resultado: ${L.best}% · ${"★".repeat(L.stars)}</p>` : ""}
+    <button class="btn block big" id="go">${l.sing ? ic("mic") : ic("play")} ${L ? "Practicar de nuevo" : "Empezar"}</button>
+    <p class="center small muted">${l.n} ejercicios · tocá ▶ para escuchar los ejemplos</p></div>`;
+  $("#go").onclick = () => {
+    A.ensure();
+    const qs = M.buildSession(l.ex, l.n, rnd(), ctx());
+    startSession({ mode: "lesson", lessonId: id, title: l.title, qs });
+  };
+}
+
+/* ================= sesión ================= */
+let SES = null;
+function startSession(o) {
+  SES = Object.assign({ pos: 0, correct: 0, firstTotal: o.qs.length, firsts: 0, streak: 0, bestStreak: 0, missed: [], skipped: 0, retried: new Set() }, o);
+  SES.queue = o.qs.slice();
+  if (location.hash === "#/jugar") route(); else location.hash = "#/jugar";
+}
+function startReview() {
+  const keys = M.weakItems(S, 10), r = rnd(), c = ctx();
+  const byCat = {}; for (const k of Object.keys(S.stats)) { const [cat, a] = k.split(":"); (byCat[cat] = byCat[cat] || []).push(a); }
+  const qs = [];
+  for (const k of keys) { const q = M.questionFor(k, r, c, byCat[k.split(":")[0]]); if (q) qs.push(q); }
+  if (qs.length < 10) for (const k of r.shuffle(keys)) { if (qs.length >= 10) break; const q = M.questionFor(k, r, c, byCat[k.split(":")[0]]); if (q) qs.push(q); }
+  if (!qs.length) { toast("Todavía no hay nada flojo para repasar. ¡Bien!"); return; }
+  A.ensure();
+  startSession({ mode: "review", title: "Repaso de lo flojo", qs: r.shuffle(qs) });
+}
+function cur() { return SES.queue[SES.pos]; }
+
+function renderPlay() {
+  const q = cur();
+  if (!q) return finish();
+  SES.answered = false; SES.given = null; SES.input = q.kind === "melody" ? [q.answer[0]] : null;
+  const gym = SES.mode === "gym";
+  const prog = gym ? null : Math.min(100, SES.firsts / SES.firstTotal * 100);
+  let html = `<div class="screen full"><div class="play-top"><button class="iconbtn" id="quit" title="Salir">${ic("x")}</button>
+    ${gym ? `<div class="grow"><b>${esc(SES.title)}</b></div><span class="counter">✓ ${SES.correct}/${SES.firsts} · 🔥${SES.streak}</span>` : `<div class="bar pr"><i style="width:${prog}%"></i></div>`}</div>
+    <div class="prompt">${q.retry ? `<span class="small muted">Otra vez: </span>` : ""}${q.prompt}</div>
+    <div class="listen"><button class="bigplay" id="playBtn" aria-label="Escuchar">${ic("play")}</button>
+      <div class="subplay">${q.replay ? `<button class="btn ghost sm" id="replayBtn">Solo ${q.kind === "melody" ? "la melodía" : q.cat === "cd" ? "el acorde" : "la nota"}</button>` : ""}
+      ${q.context ? `<button class="btn ghost sm" id="ctxBtn">Tonalidad</button>` : ""}
+      ${q.kind !== "sing" ? `<button class="btn ghost sm" id="slowBtn">🐢 Lento</button>` : ""}</div></div>
+    <div id="area"></div><div class="spacer"></div></div>`;
+  app.innerHTML = html;
+  $("#quit").onclick = () => { if (SES.mode === "gym" && SES.firsts) return finish(); if (SES.firsts && !confirm("¿Salir de la lección? Se pierde lo que llevás.")) return; SES = null; A.mic.stop(); location.hash = "#/"; };
+  const pb = $("#playBtn");
+  const playIt = (evs, tempo) => { pb.classList.add("playing"); return A.play(evs, { tempo, timbre: q.kind === "sing" ? "suave" : undefined }).then(() => pb.classList.remove("playing")); };
+  pb.onclick = () => q.kind === "sing" ? singAgain() : playIt(q.play);
+  if ($("#replayBtn")) $("#replayBtn").onclick = () => playIt(q.replay);
+  if ($("#ctxBtn")) $("#ctxBtn").onclick = () => playIt(q.context);
+  if ($("#slowBtn")) $("#slowBtn").onclick = () => playIt(q.play, A.tempo * 0.65);
+  SES.playIt = playIt;
+  if (q.kind === "choice") renderChoice(q);
+  else if (q.kind === "melody") renderMelody(q);
+  else if (q.kind === "sing") return renderSing(q);
+  setTimeout(() => { if (cur() === q && !SES.answered) playIt(q.play); }, 250);
+}
+
+function renderChoice(q) {
+  const area = $("#area");
+  const n = q.options.length;
+  area.innerHTML = `<div class="opts ${n === 2 ? "two" : ""}">${q.options.map((o, i) => `<button class="opt" data-id="${esc(o.id)}"><span>${esc(o.label)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</button>`).join("")}</div>
+    <p class="hint">Podés escuchar todas las veces que quieras. En la compu: espacio repite, 1-9 elige.</p>`;
+  area.querySelector(".opts").onclick = e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const id = q.options.find(o => String(o.id) === b.dataset.id).id;
+    if (SES.answered) { if (q.optPlay && q.optPlay[id]) SES.playIt(q.optPlay[id]); return; } // después de contestar, cada opción suena
+    answer(q, id);
+  };
+}
+
+function renderMelody(q) {
+  const area = $("#area");
+  const draw = () => {
+    const inp = SES.input;
+    let slots = "";
+    for (let i = 0; i < q.answer.length; i++) {
+      const v = inp[i];
+      let cls = i === 0 ? "given" : v != null ? "fill" : "";
+      if (SES.answered && i > 0) cls = v === q.answer[i] ? "right" : "wrong";
+      slots += `<div class="slot ${cls}">${v != null ? M.SOLFEO[v] : ""}${SES.answered && i > 0 && v !== q.answer[i] ? `<small>→ ${M.SOLFEO[q.answer[i]]}</small>` : ""}</div>`;
+    }
+    area.innerHTML = `<div class="slots">${slots}</div>
+      <div class="pad" style="margin-top:14px">${q.degs.map(d => `<button class="opt" data-d="${d}">${M.SOLFEO[d]}<small>${d === 7 ? 8 : d + 1}</small></button>`).join("")}
+      <button class="opt" data-back="1">⌫</button></div>
+      ${SES.answered ? "" : `<button class="btn block" id="checkMel" style="margin-top:14px" ${inp.length < q.answer.length ? "disabled" : ""}>Comprobar</button>`}
+      <p class="hint">Cada botón suena en la tonalidad: probá hasta encontrar la nota.</p>`;
+    area.querySelector(".pad").onclick = e => {
+      const b = e.target.closest(".opt"); if (!b) return;
+      if (b.dataset.back) { if (!SES.answered && SES.input.length > 1) { SES.input.pop(); draw(); } return; }
+      const d = +b.dataset.d;
+      A.note(q.tonic + M.degreeSt(d), 0.7);
+      if (SES.answered || SES.input.length >= q.answer.length) return;
+      SES.input.push(d); draw();
+    };
+    const cb = $("#checkMel"); if (cb) cb.onclick = () => answer(q, SES.input.slice());
+  };
+  SES.drawMel = draw;
+  draw();
+}
+
+function answer(q, given) {
+  if (SES.answered) return;
+  SES.answered = true; SES.given = given;
+  const ok = M.check(q, given);
+  const first = !q.retry;
+  if (first) { SES.firsts++; if (ok) SES.correct++; }
+  if (ok) { SES.streak++; SES.bestStreak = Math.max(SES.bestStreak, SES.streak); } else SES.streak = 0;
+  M.record(S, q, ok, given); save();
+  if (!ok) {
+    SES.missed.push(q.item);
+    if (SES.mode !== "gym" && !q.retry) SES.queue.push(Object.assign({}, q, { retry: true }));
+  }
+  A.sfx(ok ? "ok" : "bad");
+  // marco las opciones
+  if (q.kind === "choice") {
+    for (const b of app.querySelectorAll(".opt")) {
+      const id = q.options.find(o => String(o.id) === b.dataset.id).id;
+      if (id === q.answer) b.classList.add("right"); else if (id === given) b.classList.add("wrong"); else b.classList.add("dim");
+    }
+  } else if (q.kind === "melody") SES.drawMel();
+  showSheet(q, ok, given);
+}
+
+function showSheet(q, ok, given) {
+  const sh = document.createElement("div");
+  sh.className = "sheet " + (ok ? "ok" : "bad"); sh.id = "sheet";
+  const cheer = ["¡Bien!", "¡Excelente!", "¡Eso!", "¡Qué oído!", "¡Perfecto!"];
+  let btns = "";
+  if (q.kind === "choice" && q.optPlay) {
+    const lab = id => q.options.find(o => o.id === id).label;
+    btns += `<button class="btn ghost sm" data-cmp="answer">▶ ${esc(lab(q.answer))}</button>`;
+    if (!ok && given != null) btns += `<button class="btn ghost sm" data-cmp="given">▶ Elegiste: ${esc(lab(given))}</button>`;
+  }
+  if (q.kind === "melody") {
+    btns += `<button class="btn ghost sm" data-cmp="answer">▶ La correcta</button>`;
+    if (!ok) btns += `<button class="btn ghost sm" data-cmp="given">▶ La tuya</button>`;
+  }
+  sh.innerHTML = `<div class="sheet-inner"><h3>${ok ? ic("check") + cheer[Math.floor(Math.random() * cheer.length)] : ic("x") + (q.kind === "sing" ? "Casi" : "No era esa")}</h3>
+    <p>${esc(q.explain)}</p>
+    ${btns ? `<div class="row wrap">${btns}</div>` : ""}
+    ${q.kind === "choice" && q.optPlay ? `<p class="small muted">Tocá cualquier opción de arriba para escucharla.</p>` : ""}
+    <button class="btn block ${ok ? "ok" : "bad"}" id="next">Continuar</button></div>`;
+  document.body.appendChild(sh);
+  sh.onclick = e => {
+    const c = e.target.closest("[data-cmp]"); if (!c) return;
+    if (q.kind === "melody") {
+      const seq = c.dataset.cmp === "answer" ? q.answer : given;
+      SES.playIt(M.seq(seq.map(d => q.tonic + M.degreeSt(d)), 0.7, 0.75));
+    } else SES.playIt(q.optPlay[c.dataset.cmp === "answer" ? q.answer : given]);
+  };
+  $("#next").onclick = next;
+  $("#next").focus({ preventScroll: true });
+}
+function next() {
+  const sh = $("#sheet"); if (sh) sh.remove();
+  A.stop();
+  SES.pos++;
+  if (SES.mode === "gym" && SES.pos >= SES.queue.length) SES.queue.push(...M.buildSession(SES.exs, 5, rnd(), ctx()));
+  if (SES.pos >= SES.queue.length) return finish();
+  renderPlay();
+}
+document.addEventListener("keydown", e => {
+  if (!SES || location.hash !== "#/jugar" || e.target.tagName === "INPUT") return;
+  const q = cur(); if (!q) return;
+  if (e.key === " ") { e.preventDefault(); $("#playBtn") && $("#playBtn").click(); }
+  else if (e.key === "Enter" && $("#next")) { e.preventDefault(); $("#next").click(); }
+  else if (/^[1-9]$/.test(e.key) && q.kind === "choice") { const b = app.querySelectorAll(".opts .opt")[+e.key - 1]; if (b) b.click(); }
+});
+
+/* ---------- canto ---------- */
+let singRun = null;
+function renderSing(q) {
+  const area = $("#area");
+  area.innerHTML = `<div class="card stack">
+      <div class="sing-note" id="sNote">♪</div>
+      <div class="sing-msg" id="sMsg">Escuchá…</div>
+      <div class="meter"><div class="mid"></div><div class="needle" id="sNeedle"></div></div>
+      <div class="bar ok hold"><i id="sHold" style="width:0%"></i></div>
+      <p class="small muted center" id="sSub">Mantené la nota en el centro hasta llenar la barra verde.</p></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost grow" id="skipBtn">Saltear</button></div>`;
+  $("#skipBtn").onclick = () => { stopSing(); SES.skipped++; SES.answered = true; if (!q.retry) SES.firstTotal = Math.max(1, SES.firstTotal - 1); next(); };
+  cleanupFn = stopSing;
+  singAgain();
+}
+function stopSing() { if (singRun) { cancelAnimationFrame(singRun.raf); clearTimeout(singRun.to); singRun.dead = true; singRun = null; } }
+async function singAgain() {
+  const q = cur(); if (!q || SES.answered) return;
+  stopSing();
+  const run = singRun = { dead: false, good: 0, samples: [], raf: 0 };
+  const msg = $("#sMsg"), note = $("#sNote"), needle = $("#sNeedle"), hold = $("#sHold");
+  msg.textContent = "Escuchá…"; note.textContent = "♪"; hold.style.width = "0%"; needle.classList.remove("on", "good");
+  try { await A.mic.start(); }
+  catch (e) {
+    msg.innerHTML = "No pude usar el micrófono 😕";
+    $("#sSub").textContent = "Dale permiso al navegador para usar el micrófono (y abrí la app con https). Mientras tanto podés saltear este ejercicio.";
+    return;
+  }
+  if (run.dead) return;
+  await SES.playIt(q.play);
+  if (run.dead) return;
+  await new Promise(r => setTimeout(r, 350));
+  if (run.dead) return;
+  msg.textContent = "¡Cantá!"; note.textContent = q.label;
+  const need = 0.8, tol = 35, limit = 12;
+  let last = performance.now(), t0 = last, lastRead = 0;
+  const loop = now => {
+    if (run.dead) return;
+    run.raf = requestAnimationFrame(loop);
+    if (now - lastRead < 45) return;
+    const dt = (now - last) / 1000; last = now; lastRead = now;
+    const p = A.mic.read();
+    if (p && p.clarity > 0.85) {
+      const off = M.centsOff(p.midi, q.target, S.settings.octaveFree);
+      run.samples.push(off);
+      const x = Math.max(-150, Math.min(150, off));
+      needle.style.left = (50 + x / 3) + "%"; needle.classList.add("on");
+      const good = Math.abs(off) <= tol;
+      needle.classList.toggle("good", good);
+      if (good) { run.good += dt; msg.textContent = "¡Ahí! Sostenela…"; }
+      else msg.textContent = off < 0 ? "Más arriba ↑" : "Más abajo ↓";
+      const oct = Math.round(((p.midi - q.target) * 100 - off) / 1200);
+      $("#sSub").textContent = `Estás cantando ${M.noteName(Math.round(p.midi), true)} (${off > 0 ? "+" : ""}${Math.round(off)} cents)` +
+        (oct ? ` · ${Math.abs(oct) === 1 ? "una octava" : Math.abs(oct) + " octavas"} más ${oct > 0 ? "arriba" : "abajo"} que la de referencia: vale igual` : "");
+    } else { needle.classList.remove("on"); }
+    hold.style.width = Math.min(100, run.good / need * 100) + "%";
+    if (run.good >= need) { stopSing(); singDone(q, true, run.samples); }
+    else if ((now - t0) / 1000 > limit) { stopSing(); singDone(q, false, run.samples); }
+  };
+  run.raf = requestAnimationFrame(loop);
+}
+function singDone(q, ok, samples) {
+  if (!ok) {
+    const s = samples.slice().sort((a, b) => a - b), med = s.length ? s[Math.floor(s.length / 2)] : null;
+    q = Object.assign({}, q, { explain: q.explain + (med == null ? " No llegué a escucharte: acercate al micrófono y cantá más fuerte." : ` Te quedaste en promedio ${Math.abs(Math.round(med))} cents ${med < 0 ? "abajo" : "arriba"}.`) });
+  }
+  answer(q, ok ? q.answer : -1);
+}
+
+/* ---------- fin ---------- */
+function finish() {
+  stopSing();
+  let res;
+  if (SES.mode === "lesson") res = M.finishLesson(S, SES.lessonId, SES.correct, SES.firstTotal);
+  else { const xp = SES.mode === "review" ? 5 + SES.correct : SES.correct; M.addXp(S, xp); res = { xp, acc: SES.firsts ? SES.correct / SES.firsts : 0, stars: 0 }; }
+  SES.result = res; save();
+  location.hash = "#/fin";
+}
+function renderEnd() {
+  const r = SES.result, pct = Math.round(r.acc * 100);
+  A.sfx("done");
+  const missed = [...new Set(SES.missed)];
+  const l = SES.lessonId ? M.lesson(SES.lessonId) : null;
+  const nx = nextLesson();
+  app.innerHTML = `<div class="screen full center">
+    <div style="margin:20px auto 0;width:140px">${trino(pct >= 60 ? "sing" : "sad")}</div>
+    <h1>${SES.mode === "lesson" ? (pct >= 75 ? "¡Lección completa!" : "¡Lección terminada!") : SES.mode === "review" ? "¡Repaso hecho!" : "¡Buen entrenamiento!"}</h1>
+    ${r.stars ? `<div class="result-big" style="color:var(--gold-d)">${"★".repeat(r.stars)}<span style="color:var(--lock)">${"★".repeat(3 - r.stars)}</span></div>` : ""}
+    <div class="stat-grid"><div class="stat"><b>${pct}%</b>aciertos</div><div class="stat"><b>+${r.xp}</b>XP</div>
+      <div class="stat"><b>${SES.correct}/${SES.firsts}</b>respuestas</div><div class="stat"><b>🔥 ${M.liveStreak(S)}</b>días de racha</div></div>
+    ${missed.length ? `<div class="card" style="text-align:left"><b>Para repasar</b><p class="small muted">${missed.map(k => esc(M.itemLabel(k))).join(" · ")}</p></div>` : ""}
+    <div class="stack">
+      ${l ? `<button class="btn block ghost" id="again">${ic("redo")} Repetir lección</button>` : ""}
+      ${nx && SES.mode === "lesson" && nx.id !== SES.lessonId ? `<button class="btn block" data-go="#/leccion/${nx.id}">Siguiente: ${esc(nx.title)}</button>` : ""}
+      <button class="btn block ${nx && SES.mode === "lesson" ? "ghost" : ""}" id="home">Volver</button></div></div>`;
+  const back = SES.mode === "gym" ? "#/practicar" : "#/";
+  $("#home").onclick = () => { SES = null; A.mic.stop(); location.hash = back; };
+  const ag = $("#again"); if (ag) ag.onclick = () => { const id = SES.lessonId; SES = null; location.hash = "#/leccion/" + id; };
+  for (const b of app.querySelectorAll("[data-go]")) b.addEventListener("click", () => { SES = null; A.mic.stop(); }, true);
+}
+
+/* ================= gimnasio ================= */
+const GYM = {
+  int: { title: "Intervalos", icon: "↕️", gen: "interval", items: M.INTERVALS.slice(1).map(i => ({ id: i.id, label: i.short })), def: ["M2", "M3", "P4", "P5", "P8"], dirs: true },
+  deg: { title: "Grados (do móvil)", icon: "🏠", gen: "degree", items: [0, 1, 2, 3, 4, 5, 6, 7].map(d => ({ id: d, label: M.SOLFEO[d] })), def: [0, 2, 4] },
+  ch: { title: "Acordes", icon: "🎹", gen: "chord", items: Object.entries(M.CHORDS).map(([k, c]) => ({ id: k, label: c.name })), def: ["maj", "min"], arp: true },
+  sc: { title: "Escalas y modos", icon: "🪜", gen: "scale", items: Object.entries(M.SCALES).map(([k, c]) => ({ id: k, label: c.name })), def: ["major", "minor"] },
+  cd: { title: "Acordes por grado", icon: "🎸", gen: "chordDeg", items: ["I", "ii", "iii", "IV", "V", "vi", "vii°"].map(x => ({ id: x, label: x })), def: ["I", "IV", "V"] },
+  pr: { title: "Progresiones", icon: "🔁", gen: "progression", items: Object.entries(M.PROGRESSIONS).map(([k, c]) => ({ id: k, label: c.name.replace(/b(VI|VII|III)/g, "♭$1") })), def: ["pop", "doowop", "rock"] },
+  mel: { title: "Dictado melódico", icon: "📝", gen: "melody", items: [0, 1, 2, 3, 4, 5, 6, 7].map(d => ({ id: d, label: M.SOLFEO[d] })), def: [0, 1, 2, 3, 4], len: true },
+  hilo: { title: "Agudo / grave", icon: "🎚️", gen: "hilo", items: [], def: [] },
+  sing: { title: "Cantar notas", icon: "🎤", gen: "singNote", items: [], def: [] },
+  singi: { title: "Cantar intervalos", icon: "🎤", gen: "singInterval", items: M.INTERVALS.slice(1).map(i => ({ id: i.id, label: i.short })), def: ["M2", "M3", "P5", "P8"] }
+};
+function gymCfg(k) {
+  S.gym = S.gym || {};
+  const g = GYM[k];
+  return S.gym[k] = Object.assign({ set: g.def.slice(), dir: ["asc"], arp: false, len: 4 }, S.gym[k] || {});
+}
+function renderPractice(k) {
+  if (k && GYM[k]) return renderGymCfg(k);
+  const weak = M.weakItems(S);
+  app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Practicar</h1>${chips()}</div>
+    <p class="muted" style="margin:0">Entrenamiento libre: elegís qué practicar y seguís todo lo que quieras. Lo que más fallás sale más seguido.</p>
+    <button class="btn ghost block" id="rev" ${weak.length ? "" : "disabled"}>${ic("redo")} Repasar lo flojo ${weak.length ? `(${weak.length})` : ""}</button>
+    <div class="stack">${Object.entries(GYM).map(([key, g]) => `<button class="card row" style="text-align:left" data-go="#/practicar/${key}"><span style="font-size:1.6rem">${g.icon}</span><b class="grow">${g.title}</b>${ic("play")}</button>`).join("")}</div></div>`;
+  $("#rev").onclick = startReview;
+}
+function renderGymCfg(k) {
+  const g = GYM[k], c = gymCfg(k);
+  const has = id => c.set.some(x => String(x) === String(id));
+  app.innerHTML = `<div class="screen"><div class="head"><button class="iconbtn" data-go="#/practicar">${ic("back")}</button><h1 class="grow">${g.icon} ${g.title}</h1></div>
+    ${g.items.length ? `<div class="card stack"><b>¿Qué entra?</b><div class="lib-grid" id="items">${g.items.map(i => `<button class="tog ${has(i.id) ? "on" : ""}" data-id="${i.id}">${esc(i.label)}</button>`).join("")}</div>
+      <div class="row"><button class="linkbtn" id="all">Todos</button><button class="linkbtn" id="none">Ninguno</button></div></div>` : ""}
+    ${g.dirs ? `<div class="card stack"><b>Dirección</b><div class="lib-grid" id="dirs">${Object.entries(M.DIRS).map(([d, n]) => `<button class="tog ${c.dir.includes(d) ? "on" : ""}" data-d="${d}">${n}</button>`).join("")}</div></div>` : ""}
+    ${g.arp ? `<div class="card set-row"><span>Arpegiar antes del acorde</span><button class="switch ${c.arp ? "on" : ""}" id="arp"></button></div>` : ""}
+    ${g.len ? `<div class="card stack"><b>Largo de la melodía</b><div class="seg" id="len">${[3, 4, 5, 6].map(n => `<button class="${c.len === n ? "on" : ""}" data-n="${n}">${n} notas</button>`).join("")}</div></div>` : ""}
+    <button class="btn block big" id="go">${ic("play")} Empezar</button></div>`;
+  const re = () => { save(); renderGymCfg(k); };
+  const items = $("#items");
+  if (items) {
+    items.onclick = e => { const b = e.target.closest(".tog"); if (!b) return; const it = g.items.find(i => String(i.id) === b.dataset.id); c.set = has(it.id) ? c.set.filter(x => String(x) !== String(it.id)) : [...c.set, it.id]; c.set.sort((a, b) => g.items.findIndex(i => i.id === a) - g.items.findIndex(i => i.id === b)); re(); };
+    $("#all").onclick = () => { c.set = g.items.map(i => i.id); re(); };
+    $("#none").onclick = () => { c.set = []; re(); };
+  }
+  if ($("#dirs")) $("#dirs").onclick = e => { const b = e.target.closest(".tog"); if (!b) return; const d = b.dataset.d; c.dir = c.dir.includes(d) ? c.dir.filter(x => x !== d) : [...c.dir, d]; if (!c.dir.length) c.dir = ["asc"]; re(); };
+  if ($("#arp")) $("#arp").onclick = () => { c.arp = !c.arp; re(); };
+  if ($("#len")) $("#len").onclick = e => { const b = e.target.closest("button"); if (b) { c.len = +b.dataset.n; re(); } };
+  $("#go").onclick = () => {
+    const min = g.gen === "melody" ? 3 : g.items.length ? 2 : 0;
+    if (g.items.length && c.set.length < min) return toast(`Elegí al menos ${min}.`);
+    const p = g.gen === "interval" ? { set: c.set, dir: c.dir } : g.gen === "chord" ? { set: c.set, arp: c.arp }
+      : g.gen === "melody" ? { degs: c.set.map(Number), len: c.len, maxLeap: 3 } : g.gen === "hilo" ? { min: 1, max: 5 } : { set: c.set };
+    if (g.gen === "degree") p.set = c.set.map(Number);
+    const exs = [{ gen: g.gen, p }];
+    A.ensure();
+    startSession({ mode: "gym", title: g.title, exs, qs: M.buildSession(exs, 5, rnd(), ctx()) });
+  };
+}
+
+/* ================= herramientas ================= */
+let toolTab = "piano";
+function renderTools(tab) {
+  toolTab = tab || toolTab;
+  const tabs = { piano: "Piano", afinador: "Afinador", biblio: "Biblioteca", refs: "Canciones" };
+  app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Herramientas</h1></div>
+    <div class="seg">${Object.entries(tabs).map(([k, n]) => `<button class="${toolTab === k ? "on" : ""}" data-go="#/herramientas/${k}">${n}</button>`).join("")}</div>
+    <div id="tool"></div></div>`;
+  ({ piano: toolPiano, afinador: toolTuner, biblio: toolLib, refs: toolRefs })[toolTab]();
+}
+let pianoBase = 48;
+function toolPiano() {
+  const el = $("#tool");
+  const draw = () => {
+    const whites = [], blacks = [];
+    const start = pianoBase, end = pianoBase + 24;
+    let wi = 0;
+    for (let m = start; m <= end; m++) { if ([1, 3, 6, 8, 10].includes(M.pc(m))) blacks.push({ m, wi }); else whites.push({ m, wi: wi++ }); }
+    const W = 100 / wi;
+    el.innerHTML = `<div class="card stack"><p class="small muted" style="margin:0">Tocá para buscar las notas de una canción. Arrastrá el dedo para hacer glissando.</p>
+      <div class="piano" id="pno">${whites.map(k => `<div class="w" data-m="${k.m}" style="left:${k.wi * W}%;width:${W}%">${M.pc(k.m) === 0 ? M.noteName(k.m, true) : M.noteName(k.m)}</div>`).join("")}
+      ${blacks.map(k => `<div class="b" data-m="${k.m}" style="left:${(k.wi - 0.32) * W}%;width:${W * 0.64}%"></div>`).join("")}</div>
+      <div class="row"><button class="btn ghost sm" id="dn">◀ Octava</button><div class="grow center"><b id="lastN" style="font-size:1.4rem">—</b></div><button class="btn ghost sm" id="up">Octava ▶</button></div></div>
+      <div class="card small muted"><b>¿Cómo saco una canción?</b><ol style="padding-left:18px;margin:6px 0 0"><li>Cantá la primera nota de la melodía y buscala en el piano (o con el afinador).</li><li>Pensá si la siguiente sube o baja, y cuánto (intervalo).</li><li>Encontrá la tónica: la nota donde la canción «descansa». Desde ahí, pensá en grados (do móvil).</li><li>Para los acordes: buscá el bajo y probá I, IV, V y vi de esa tonalidad.</li></ol></div>`;
+    const pno = $("#pno");
+    let lastM = null;
+    const hit = (x, y) => { const t = document.elementFromPoint(x, y); const k = t && t.closest("[data-m]"); if (!k || !pno.contains(k)) return; const m = +k.dataset.m; if (m === lastM) return; lastM = m; A.note(m, 1.2); $("#lastN").textContent = M.noteName(m, true); pno.querySelectorAll(".on").forEach(n => n.classList.remove("on")); k.classList.add("on"); };
+    pno.onpointerdown = e => { A.ensure(); lastM = null; pno.setPointerCapture(e.pointerId); hit(e.clientX, e.clientY); };
+    pno.onpointermove = e => { if (e.buttons) hit(e.clientX, e.clientY); };
+    pno.onpointerup = () => { lastM = null; setTimeout(() => pno.querySelectorAll(".on").forEach(n => n.classList.remove("on")), 150); };
+    $("#dn").onclick = () => { pianoBase = Math.max(24, pianoBase - 12); draw(); };
+    $("#up").onclick = () => { pianoBase = Math.min(84, pianoBase + 12); draw(); };
+  };
+  draw();
+}
+function toolTuner() {
+  const el = $("#tool");
+  el.innerHTML = `<div class="card stack"><div class="tuner-note" id="tN">—</div><div class="center muted" id="tF">Tocá «Escuchar» y cantá o tocá una nota</div>
+    <div class="meter"><div class="mid"></div><div class="needle" id="tNd"></div></div>
+    <canvas class="trace" id="trace"></canvas>
+    <p class="small muted" style="margin:0">El gráfico muestra tu voz en el tiempo sobre las notas: ideal para ver si te caés al final de las frases o si una nota te queda baja.</p>
+    <div class="row"><button class="btn grow" id="tGo">${ic("mic")} Escuchar</button></div>
+    <div class="row wrap"><span class="small muted">Nota de referencia:</span>${[48, 52, 55, 57, 60, 64, 67].map(m => `<button class="pl" data-ref="${m}">${M.noteName(m, true)}</button>`).join("")}</div></div>`;
+  el.querySelector(".row.wrap").onclick = e => { const b = e.target.closest("[data-ref]"); if (b) A.note(+b.dataset.ref, 1.6, 0.8, "suave"); };
+  const cv = $("#trace"), g = cv.getContext("2d");
+  const hist = [];
+  let raf = 0, on = false, last = 0;
+  const dpr = window.devicePixelRatio || 1;
+  const size = () => { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; };
+  size();
+  const drawTrace = () => {
+    const w = cv.width, h = cv.height, css = getComputedStyle(document.documentElement);
+    g.clearRect(0, 0, w, h);
+    const pts = hist.filter(p => p.m != null);
+    let center = pts.length ? pts[pts.length - 1].m : 60;
+    const lo = Math.round(center) - 7, hi = Math.round(center) + 7;
+    const y = m => h - (m - lo) / (hi - lo) * h;
+    g.font = `${11 * dpr}px Nunito, sans-serif`;
+    for (let m = lo; m <= hi; m++) {
+      const white = ![1, 3, 6, 8, 10].includes(M.pc(m));
+      g.strokeStyle = css.getPropertyValue("--line"); g.lineWidth = white ? 1.2 * dpr : 0.6 * dpr;
+      g.beginPath(); g.moveTo(34 * dpr, y(m)); g.lineTo(w, y(m)); g.stroke();
+      if (white) { g.fillStyle = css.getPropertyValue("--muted"); g.fillText(M.noteName(m, true), 4 * dpr, y(m) + 4 * dpr); }
+    }
+    const now = performance.now(), span = 8000;
+    g.strokeStyle = css.getPropertyValue("--primary"); g.lineWidth = 3 * dpr; g.lineCap = "round"; g.beginPath();
+    let pen = false;
+    for (const p of hist) {
+      const x = 34 * dpr + (1 - (now - p.t) / span) * (w - 34 * dpr);
+      if (p.m == null || p.m < lo - 1 || p.m > hi + 1) { pen = false; continue; }
+      if (!pen) { g.moveTo(x, y(p.m)); pen = true; } else g.lineTo(x, y(p.m));
+    }
+    g.stroke();
+    while (hist.length && now - hist[0].t > span) hist.shift();
+  };
+  const loop = now => {
+    raf = requestAnimationFrame(loop);
+    if (now - last < 40) return; last = now;
+    const p = A.mic.read();
+    if (p && p.clarity > 0.85) {
+      const n = Math.round(p.midi), off = (p.midi - n) * 100;
+      $("#tN").textContent = M.noteName(n, true);
+      $("#tF").textContent = `${p.freq.toFixed(1)} Hz · ${off > 0 ? "+" : ""}${Math.round(off)} cents`;
+      const nd = $("#tNd"); nd.classList.add("on"); nd.classList.toggle("good", Math.abs(off) < 12); nd.style.left = (50 + off) + "%";
+      hist.push({ t: now, m: p.midi });
+    } else { hist.push({ t: now, m: null }); $("#tNd").classList.remove("on"); }
+    drawTrace();
+  };
+  $("#tGo").onclick = async () => {
+    if (on) { cancelAnimationFrame(raf); A.mic.stop(); on = false; $("#tGo").innerHTML = `${ic("mic")} Escuchar`; return; }
+    try { await A.mic.start(); } catch (e) { toast("No pude usar el micrófono: revisá los permisos."); return; }
+    on = true; $("#tGo").innerHTML = "Parar"; size(); raf = requestAnimationFrame(loop);
+  };
+  cleanupFn = () => { cancelAnimationFrame(raf); A.mic.stop(); };
+}
+let libRoot = 60;
+function toolLib() {
+  const el = $("#tool");
+  const draw = () => {
+    el.innerHTML = `<div class="card stack"><b>Nota base</b><div class="lib-grid" id="roots">${Array.from({ length: 12 }, (_, i) => 60 + i).map(m => `<button class="tog ${m === libRoot ? "on" : ""}" data-r="${m}">${M.noteName(m)}</button>`).join("")}</div></div>
+      <div class="card stack"><b>Intervalos</b><div class="lib-grid">${M.INTERVALS.slice(1).map(i => `<button class="pl" data-lib="int:${i.id}">${i.name}</button>`).join("")}</div>
+      <div class="lib-grid" id="ldir"><span class="small muted" style="align-self:center">Dirección:</span>${Object.entries(M.DIRS).map(([d, n]) => `<button class="tog ${libDir === d ? "on" : ""}" data-d="${d}">${n}</button>`).join("")}</div></div>
+      <div class="card stack"><b>Acordes de ${M.noteName(libRoot)}</b><div class="lib-grid">${Object.entries(M.CHORDS).map(([k, c]) => `<button class="pl" data-lib="ch:${k}">${c.name}</button>`).join("")}</div></div>
+      <div class="card stack"><b>Escalas de ${M.noteName(libRoot)}</b><div class="lib-grid">${Object.entries(M.SCALES).map(([k, c]) => `<button class="pl" data-lib="sc:${k}">${c.name}</button>`).join("")}</div></div>
+      <div class="card stack"><b>Progresiones</b><div class="lib-grid">${Object.entries(M.PROGRESSIONS).map(([k, c]) => `<button class="pl" data-lib="pr:${k}">${c.name.replace(/b(VI|VII|III)/g, "♭$1")}</button>`).join("")}</div>
+      <p class="small muted" style="margin:0">Las progresiones suenan en ${M.noteName(libRoot)}.</p></div>`;
+    el.onclick = e => {
+      const r = e.target.closest("[data-r]"); if (r) { libRoot = +r.dataset.r; draw(); return; }
+      const d = e.target.closest("#ldir .tog"); if (d) { libDir = d.dataset.d; draw(); return; }
+      const b = e.target.closest("[data-lib]"); if (!b) return;
+      const [k, a] = b.dataset.lib.split(":");
+      const evs = k === "int" ? M.intervalEvents(libRoot, M.INT[a].st, libDir) : k === "ch" ? M.chordEventsQ(libRoot, a, true)
+        : k === "sc" ? M.scaleEvents(libRoot, M.SCALES[a].st, true) : M.progressionEvents(libRoot % 12, M.PROGRESSIONS[a].rn);
+      A.play(evs);
+    };
+  };
+  draw();
+}
+let libDir = "asc";
+function toolRefs() {
+  $("#tool").innerHTML = `<div class="card"><p class="small muted" style="margin-top:0">Una canción conocida por intervalo: cuando dudes, cantá el comienzo y compará. Lo ideal es armar tu propia lista con canciones que sepas bien.</p>
+    <table class="refs"><tr><td></td><td><b>Para arriba ↑</b></td><td><b>Para abajo ↓</b></td></tr>
+    ${M.INTERVALS.slice(1).map(i => `<tr><td><button class="pl" data-play="int:${i.id}:asc">${i.short}</button></td><td>${esc(i.asc || "—")}</td><td>${esc(i.desc || "—")} ${i.desc ? `<button class="pl" data-play="int:${i.id}:desc">▶</button>` : ""}</td></tr>`).join("")}</table></div>`;
+}
+
+/* ================= progreso ================= */
+function renderStats() {
+  const days = Object.keys(S.days).length;
+  const ans = Object.values(S.stats).reduce((a, s) => a + s.n, 0), okc = Object.values(S.stats).reduce((a, s) => a + s.ok, 0);
+  const week = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = M.today(d); week.push({ k, xp: S.days[k] || 0, today: i === 0, dl: "DLMMJVS"[d.getDay()] }); }
+  const mx = Math.max(M.DAILY_GOAL, ...week.map(w => w.xp));
+  const cats = {};
+  for (const [k, s] of Object.entries(S.stats)) { const c = k.split(":")[0]; (cats[c] = cats[c] || []).push([k, s]); }
+  const conf = M.topConfusions(S);
+  let html = `<div class="screen"><div class="head"><h1 class="grow">Tu progreso</h1>${chips()}</div>
+    <div class="stat-grid"><div class="stat"><b>🔥 ${M.liveStreak(S)}</b>racha (mejor: ${S.bestStreak})</div><div class="stat"><b>⚡ ${S.xp}</b>XP en total</div>
+      <div class="stat"><b>${days}</b>días practicados</div><div class="stat"><b>${ans ? Math.round(okc / ans * 100) : 0}%</b>de ${ans} respuestas</div></div>
+    <div class="card"><b>Últimas dos semanas</b><div class="week" style="margin-top:10px">${week.map(w => `<div class="${w.today ? "today" : w.xp >= M.DAILY_GOAL ? "hit" : ""}" style="height:${Math.max(4, w.xp / mx * 100)}%" title="${w.k}: ${w.xp} XP"></div>`).join("")}</div>
+      <div class="week" style="height:auto;margin-top:4px">${week.map(w => `<span style="flex:1;text-align:center;font-size:.7rem;color:var(--muted)">${w.dl}</span>`).join("")}</div></div>`;
+  if (conf.length) {
+    html += `<div class="card stack"><b>Lo que más confundís</b><p class="small muted" style="margin:0">Escuchalos uno al lado del otro hasta que notes la diferencia.</p>
+      ${conf.map((c, i) => `<div class="row"><div class="grow small"><b>${esc(M.labelOf(c.cat, c.a))}</b> con <b>${esc(M.labelOf(c.cat, c.b))}</b> <span class="muted">(${c.n}×)</span></div>${["int", "ch", "sc", "pr", "deg", "cd"].includes(c.cat) ? `<button class="pl" data-cmp="${i}">▶ comparar</button>` : ""}</div>`).join("")}</div>`;
+  }
+  const order = ["int", "deg", "ch", "sc", "cd", "pr", "mel", "hilo", "same", "sing"];
+  for (const c of order) {
+    if (!cats[c]) continue;
+    const rows = cats[c].sort((a, b) => a[1].ewma - b[1].ewma);
+    html += `<div class="card stack"><b>${M.CATS[c].name}</b>${rows.map(([k, s]) => `<div class="acc-row"><span>${esc(M.itemLabel(k))}</span><div class="bar ${s.ewma >= .8 ? "ok" : ""}"><i style="width:${Math.round(s.ewma * 100)}%"></i></div><span class="small muted">${s.ok}/${s.n}</span></div>`).join("")}</div>`;
+  }
+  if (!ans) html += `<div class="card mascot-row">${trino()}<div class="bubble">Cuando practiques, acá vas a ver qué te sale bien y qué te cuesta.</div></div>`;
+  html += `<p class="small muted center">La barra es tu dominio reciente: pesa más lo último que respondiste.</p></div>`;
+  app.innerHTML = html;
+  app.onclick = e => {
+    const b = e.target.closest("[data-cmp]"); if (!b || location.hash !== "#/progreso") return;
+    const c = conf[+b.dataset.cmp], root = 60;
+    const evOf = id => c.cat === "int" ? M.intervalEvents(root, M.INT[id].st, "asc") : c.cat === "ch" ? M.chordEventsQ(root, id, false)
+      : c.cat === "sc" ? M.scaleEvents(root, M.SCALES[id].st) : c.cat === "pr" ? M.progressionEvents(0, M.PROGRESSIONS[id].rn)
+      : c.cat === "deg" ? [M.ev(0, 60, 1)].concat([M.ev(1.1, 60 + M.degreeSt(+id), 1)]) : M.chordEvents(0, id, 0, null, 1.3).evs;
+    const a = evOf(c.a), bb = evOf(c.b);
+    A.play([...a, ...M.shift(bb, M.endOf(a) + 0.7)]);
+    toast(`${M.labelOf(c.cat, c.a)} → ${M.labelOf(c.cat, c.b)}`);
+  };
+  cleanupFn = () => { app.onclick = null; };
+}
+
+/* ================= ajustes ================= */
+function renderSettings() {
+  const st = S.settings;
+  const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, n]) => `<button class="${String(st[key]) === String(v) ? "on" : ""}" data-v="${v}">${n}</button>`).join("")}</div>`;
+  app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Ajustes</h1></div>
+    <div class="card stack"><b>Nombres de las notas</b>${seg("notation", [["lat", "Do Re Mi"], ["en", "C D E"]])}</div>
+    <div class="card stack"><b>Sonido</b>${seg("timbre", Object.entries(A.TIMBRES).map(([k, n]) => [k, n.split(" (")[0]]))}
+      <div class="row"><span class="small muted">Volumen</span><input type="range" min="0.1" max="1" step="0.05" value="${st.volume}" id="vol" class="grow"><button class="pl" data-play="ch:maj">▶ probar</button></div></div>
+    <div class="card stack"><b>Velocidad</b>${seg("tempo", [[0.75, "Lenta"], [1, "Normal"], [1.3, "Rápida"]])}</div>
+    <div class="card stack"><b>Tu voz</b><p class="small muted" style="margin:0">Para los ejercicios de canto.</p>${seg("voice", Object.entries(M.VOICES).map(([k, v]) => [k, v.name.split(" (")[0]]))}
+      <p class="small muted" style="margin:0">${esc(M.VOICES[st.voice].name)}: de ${M.noteName(M.VOICES[st.voice].lo, true)} a ${M.noteName(M.VOICES[st.voice].hi, true)}.</p>
+      <div class="set-row"><span class="small">Aceptar la nota en otra octava</span><button class="switch ${st.octaveFree ? "on" : ""}" data-sw="octaveFree"></button></div></div>
+    <div class="card stack"><div class="set-row"><span>Efectos de sonido</span><button class="switch ${st.sfx ? "on" : ""}" data-sw="sfx"></button></div>
+      <b>Tema</b>${seg("theme", [["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]])}</div>
+    <details class="fold"><summary>Cómo se usa</summary><div class="theory small">
+      <p><b>Aprender</b> es el camino: lecciones cortas de 6 a 14 ejercicios, en orden. Cada una empieza con un poco de teoría con ejemplos para escuchar.</p>
+      <p><b>Cuando te equivocás</b>, podés escuchar lo que elegiste al lado de lo correcto, y tocar cualquier opción para oírla. Los errores vuelven al final de la lección.</p>
+      <p><b>Practicar</b> es entrenamiento libre: elegís los intervalos, acordes o escalas y seguís lo que quieras. «Repasar lo flojo» arma una sesión con lo que más te cuesta.</p>
+      <p><b>Herramientas:</b> un piano para buscar notas, un afinador que dibuja tu voz, una biblioteca para escuchar cualquier acorde o escala, y canciones de referencia para los intervalos.</p>
+      <p><b>Canto:</b> necesita permiso de micrófono. Mejor con auriculares y en un lugar sin ruido.</p>
+      <p><b>Consejo:</b> 10 minutos todos los días rinden mucho más que una hora por semana. Cuidá la racha 🔥.</p>
+      <p>En la compu: <b>espacio</b> repite, <b>1-9</b> elige y <b>Enter</b> sigue.</p></div></details>
+    <details class="fold"><summary>Tus datos</summary><div class="stack" style="margin-top:10px">
+      <p class="small muted" style="margin:0">Tu progreso se guarda solo en este dispositivo. Podés exportarlo para pasarlo a otro.</p>
+      <div class="row wrap"><button class="btn ghost sm" id="exp">Exportar</button><label class="btn ghost sm">Importar<input type="file" accept="application/json" id="imp" hidden></label><button class="btn bad sm" id="reset">Borrar todo</button></div></div></details>
+    <p class="small muted center">musilingo · versión 1</p></div>`;
+  app.querySelectorAll(".seg[data-key]").forEach(sg => sg.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const key = sg.dataset.key; let v = b.dataset.v; if (key === "tempo") v = +v;
+    st[key] = v; save(); applySettings(); renderSettings();
+    if (key === "timbre") A.play(M.chordEventsQ(60, "maj", true));
+  });
+  app.querySelectorAll("[data-sw]").forEach(b => b.onclick = () => { st[b.dataset.sw] = !st[b.dataset.sw]; save(); applySettings(); renderSettings(); });
+  $("#vol").oninput = e => { st.volume = +e.target.value; A.setVolume(st.volume); save(); };
+  $("#exp").onclick = () => {
+    const blob = new Blob([JSON.stringify(S)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `musilingo-${M.today()}.json`; a.click();
+  };
+  $("#imp").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()); if (d.app !== "musilingo") throw 0; S = M.store.migrate(d); save(); applySettings(); toast("Progreso importado."); renderSettings(); }
+    catch (err) { toast("Ese archivo no es un progreso de musilingo."); }
+  };
+  $("#reset").onclick = () => { if (confirm("¿Borrar todo tu progreso? No se puede deshacer.")) { S = M.store.defaults(); save(); applySettings(); location.hash = "#/"; } };
+}
+
+/* ================= arranque ================= */
+route();
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("service-worker.js").catch(() => {});
+window.musilingoDebug = { S: () => S, M, A, preview(gen, p, seed = 1) { return M.gens[gen](M.rng(seed), p, ctx()); } };
+})();
+</script>
+</body>
+</html>
