@@ -244,6 +244,10 @@ details.fold { background: var(--card); border: 2px solid var(--line); border-ra
 details.fold summary { font-weight: 900; cursor: pointer; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .result-big { font-size: 2.6rem; }
+.inp { width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: .9rem; background: var(--bg); color: var(--ink); min-width: 0; }
+.sync-st { font-size: .85rem; font-weight: 800; color: var(--muted); }
+.sync-st.ok { color: var(--ok-d); }
+.sync-st.error { color: var(--bad-d); }
 .toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 800; z-index: 50; }
 
 @media (min-width: 720px) {
@@ -281,6 +285,7 @@ details.fold summary { font-weight: 900; cursor: pointer; }
 <script src="engine.js"></script>
 <script src="audio.js"></script>
 <script src="content/curso.js"></script>
+<script src="sync.js"></script>
 <script id="app-script">
 (function () {
 "use strict";
@@ -293,7 +298,13 @@ const ic = (n, cls = "") => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`
 /* ================= estado ================= */
 let S;
 try { S = M.store.migrate(JSON.parse(localStorage.getItem(M.store.KEY))); } catch (e) { S = M.store.defaults(); }
-function save() { try { localStorage.setItem(M.store.KEY, JSON.stringify(S)); } catch (e) { /* sin espacio */ } }
+M.store.ensureDev(S);
+// quiet: no dispara la sincronización (la usa la propia sincronización al guardar)
+function save(quiet) {
+  try { localStorage.setItem(M.store.KEY, JSON.stringify(S)); } catch (e) { /* sin espacio */ }
+  if (!quiet && S.sync && M.sync) M.sync.soon();
+}
+save(true);
 function applySettings() {
   const st = S.settings;
   M.notation = st.notation;
@@ -371,6 +382,7 @@ function route() {
   if (page === "herramientas") return renderTools(arg);
   if (page === "progreso") return renderStats();
   if (page === "ajustes") return renderSettings();
+  if (page === "vincular") return renderLink(arg);
   renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -938,16 +950,18 @@ function renderSettings() {
       <div class="set-row"><span class="small">Aceptar la nota en otra octava</span><button class="switch ${st.octaveFree ? "on" : ""}" data-sw="octaveFree"></button></div></div>
     <div class="card stack"><div class="set-row"><span>Efectos de sonido</span><button class="switch ${st.sfx ? "on" : ""}" data-sw="sfx"></button></div>
       <b>Tema</b>${seg("theme", [["auto", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]])}</div>
+    ${syncCard()}
     <details class="fold"><summary>Cómo se usa</summary><div class="theory small">
       <p><b>Aprender</b> es el camino: lecciones cortas de 6 a 14 ejercicios, en orden. Cada una empieza con un poco de teoría con ejemplos para escuchar.</p>
       <p><b>Cuando te equivocás</b>, podés escuchar lo que elegiste al lado de lo correcto, y tocar cualquier opción para oírla. Los errores vuelven al final de la lección.</p>
       <p><b>Practicar</b> es entrenamiento libre: elegís los intervalos, acordes o escalas y seguís lo que quieras. «Repasar lo flojo» arma una sesión con lo que más te cuesta.</p>
       <p><b>Herramientas:</b> un piano para buscar notas, un afinador que dibuja tu voz, una biblioteca para escuchar cualquier acorde o escala, y canciones de referencia para los intervalos.</p>
       <p><b>Canto:</b> necesita permiso de micrófono. Mejor con auriculares y en un lugar sin ruido.</p>
+      <p><b>Celu y compu:</b> en «Sincronizar entre dispositivos» activás la sincronización y abrís el link en el otro dispositivo. Desde ahí el progreso se combina solo, sin perder nada.</p>
       <p><b>Consejo:</b> 10 minutos todos los días rinden mucho más que una hora por semana. Cuidá la racha 🔥.</p>
       <p>En la compu: <b>espacio</b> repite, <b>1-9</b> elige y <b>Enter</b> sigue.</p></div></details>
     <details class="fold"><summary>Tus datos</summary><div class="stack" style="margin-top:10px">
-      <p class="small muted" style="margin:0">Tu progreso se guarda solo en este dispositivo. Podés exportarlo para pasarlo a otro.</p>
+      <p class="small muted" style="margin:0">Tu progreso se guarda en este dispositivo (y en la nube si activaste la sincronización). También podés exportarlo a un archivo; al importarlo se combina con lo que ya tenés.</p>
       <div class="row wrap"><button class="btn ghost sm" id="exp">Exportar</button><label class="btn ghost sm">Importar<input type="file" accept="application/json" id="imp" hidden></label><button class="btn bad sm" id="reset">Borrar todo</button></div></div></details>
     <p class="small muted center">musilingo · versión 1</p></div>`;
   app.querySelectorAll(".seg[data-key]").forEach(sg => sg.onclick = e => {
@@ -964,14 +978,114 @@ function renderSettings() {
   };
   $("#imp").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const d = JSON.parse(await f.text()); if (d.app !== "musilingo") throw 0; S = M.store.migrate(d); save(); applySettings(); toast("Progreso importado."); renderSettings(); }
+    try { const d = JSON.parse(await f.text()); if (d.app !== "musilingo") throw 0; S = M.store.merge(S, d); save(); applySettings(); toast("Progreso importado y combinado."); renderSettings(); }
     catch (err) { toast("Ese archivo no es un progreso de musilingo."); }
   };
-  $("#reset").onclick = () => { if (confirm("¿Borrar todo tu progreso? No se puede deshacer.")) { S = M.store.defaults(); save(); applySettings(); location.hash = "#/"; } };
+  $("#reset").onclick = () => { if (confirm("¿Borrar todo tu progreso de este dispositivo? No se puede deshacer." + (S.sync ? " También se desactiva la sincronización (lo que está en la nube no se borra)." : ""))) { S = M.store.ensureDev(M.store.defaults()); save(); applySettings(); location.hash = "#/"; } };
+  bindSync();
 }
+
+
+/* ================= sincronización ================= */
+const agoText = t => { if (!t) return ""; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "hace un momento" : s < 3600 ? `hace ${Math.round(s / 60)} min` : s < 86400 ? `hace ${Math.round(s / 3600)} h` : `hace ${Math.round(s / 86400)} días`; };
+function syncStatus() {
+  const y = M.sync;
+  if (y.state === "busy") return ["", "Sincronizando…"];
+  if (y.state === "offline") return ["", "Sin internet: se sincroniza cuando vuelva."];
+  if (y.state === "error") return ["error", "No se pudo sincronizar. Se reintenta solo."];
+  if (S.sync && S.sync.at) return ["ok", "✓ Sincronizado " + agoText(S.sync.at)];
+  return ["", "Todavía no se sincronizó."];
+}
+function syncCard() {
+  if (!(S.sync && M.sync.validCode(S.sync.code))) return `<div class="card stack" id="syncCard"><b>🔄 Sincronizar entre dispositivos</b>
+    <p class="small muted" style="margin:0">Usá musilingo en el celu y en la compu con el mismo progreso. No hace falta cuenta: se crea un link secreto que abrís en el otro dispositivo.</p>
+    <button class="btn block" id="syncOn">Activar sincronización</button>
+    <details><summary class="small muted" style="cursor:pointer">Ya tengo un código</summary><div class="row" style="margin-top:8px"><input class="inp grow" id="syncCode" placeholder="Pegá el código o el link" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm" id="syncJoin">Vincular</button></div></details></div>`;
+  const [cls, txt] = syncStatus();
+  return `<div class="card stack" id="syncCard"><b>🔄 Sincronizar entre dispositivos</b>
+    <div class="sync-st ${cls}" id="syncSt">${txt}</div>
+    <p class="small muted" style="margin:0">Abrí este link en el otro dispositivo (celu, compu, tablet) y quedan vinculados. Es secreto: quien lo tenga ve y cambia tu progreso, así que no lo publiques.</p>
+    <input class="inp" id="syncLink" readonly value="${esc(M.sync.linkFor(S.sync.code))}">
+    <div class="row wrap"><button class="btn sm" id="syncShare">Compartir link</button><button class="btn ghost sm" id="syncCopy">Copiar</button><button class="btn ghost sm" id="syncNow">Sincronizar ahora</button></div>
+    <button class="linkbtn small" id="syncOff" style="align-self:flex-start">Desactivar en este dispositivo</button></div>`;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast("Link copiado."); }
+  catch (e) { const i = $("#syncLink"); if (i) { i.select(); document.execCommand("copy"); toast("Link copiado."); } }
+}
+function bindSync() {
+  const on = $("#syncOn");
+  if (on) on.onclick = async () => {
+    S.sync = { code: M.sync.newCode(), at: null, fresh: true }; save(true);
+    renderSettings();
+    const ok = await M.sync.now();
+    toast(ok ? "Sincronización activada. Ahora abrí el link en el otro dispositivo." : "Activada: se sube cuando haya internet.");
+  };
+  const join = $("#syncJoin");
+  if (join) join.onclick = () => {
+    const raw = ($("#syncCode").value || "").trim().toLowerCase(), m = raw.match(/[a-z2-7]{32}/);
+    if (!m) return toast("Ese código no es válido: tiene que tener 32 letras y números.");
+    location.hash = "#/vincular/" + m[0];
+  };
+  const sh = $("#syncShare");
+  if (sh) sh.onclick = async () => {
+    const url = M.sync.linkFor(S.sync.code);
+    if (navigator.share) { try { await navigator.share({ title: "musilingo", text: "Abrí este link para sincronizar musilingo:", url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    copyText(url);
+  };
+  const cp = $("#syncCopy"); if (cp) cp.onclick = () => copyText(M.sync.linkFor(S.sync.code));
+  const nw = $("#syncNow"); if (nw) nw.onclick = async () => { const ok = await M.sync.now(); toast(ok ? "Sincronizado." : "No se pudo sincronizar ahora."); };
+  const off = $("#syncOff");
+  if (off) off.onclick = () => {
+    if (!confirm("¿Desactivar la sincronización en este dispositivo? Tu progreso queda acá; el otro dispositivo sigue con su copia.")) return;
+    S.sync = null; save(true); renderSettings();
+  };
+}
+function renderLink(code) {
+  if (!M.sync.validCode(code)) { toast("Ese link de sincronización no es válido."); location.hash = "#/ajustes"; return; }
+  if (S.sync && S.sync.code === code) { toast("Este dispositivo ya está vinculado."); M.sync.now(); location.hash = "#/"; return; }
+  app.innerHTML = `<div class="screen center">
+    <div style="margin:24px auto 0;width:130px">${trino("sing")}</div>
+    <h1>Vincular este dispositivo</h1>
+    <p class="muted">Vas a usar el mismo progreso que en tu otro dispositivo. Lo que ya tengas acá se combina con lo de allá: no se pierde nada.</p>
+    ${S.sync ? `<p class="small muted">Ojo: este dispositivo ya estaba vinculado con otro código; pasa a usar el nuevo.</p>` : ""}
+    <button class="btn block big" id="linkGo">Vincular</button>
+    <button class="btn ghost block" data-go="#/">Cancelar</button></div>`;
+  $("#linkGo").onclick = async () => {
+    $("#linkGo").disabled = true; $("#linkGo").textContent = "Vinculando…";
+    let exists = true;
+    try { exists = await M.sync.exists(code); } catch (e) { /* sin internet: se vincula igual */ }
+    if (!exists && !confirm("No encontré progreso con ese código. ¿Vincular igual? (Si lo copiaste a mano, revisalo.)")) { location.hash = "#/ajustes"; return; }
+    S.sync = { code, at: null }; S.onboarded = true; save(true);
+    const ok = await M.sync.now();
+    toast(ok ? "¡Listo! Dispositivos vinculados." : "Quedó vinculado: se sincroniza cuando haya internet.");
+    location.hash = "#/";
+  };
+}
+let syncDataChanged = false;
+M.sync.init({
+  get: () => S,
+  apply(remote) {
+    const before = JSON.stringify([S.xp, S.lessons, S.stats]);
+    S = M.store.merge(S, remote);
+    if (JSON.stringify([S.xp, S.lessons, S.stats]) !== before) syncDataChanged = true;
+  },
+  save: () => save(true),
+  changed() {
+    const st = $("#syncSt");
+    if (st) { const [cls, txt] = syncStatus(); st.className = "sync-st " + cls; st.textContent = txt; }
+    // si llegó progreso nuevo, refresco las pantallas que lo muestran (no interrumpo ejercicios ni herramientas)
+    if (syncDataChanged && M.sync.state !== "busy") {
+      syncDataChanged = false;
+      const h = location.hash || "#/";
+      if (h === "#/" || h === "#/progreso") route();
+    }
+  }
+});
 
 /* ================= arranque ================= */
 route();
+M.sync.now();
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("service-worker.js").catch(() => {});
 window.musilingoDebug = { S: () => S, M, A, preview(gen, p, seed = 1) { return M.gens[gen](M.rng(seed), p, ctx()); } };
 })();

@@ -221,6 +221,46 @@ section("estado y racha");
   ok(M.store.migrate({ app: "otra" }).xp === 0, "migrate descarta datos ajenos");
 }
 
+/* ---------- sincronización: merge ---------- */
+section("sincronización (merge)");
+{
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const canon = x => x && typeof x === "object" ? (Array.isArray(x) ? x.map(canon) : Object.fromEntries(Object.keys(x).sort().map(k => [k, canon(x[k])]))) : x;
+  const same = (x, y) => JSON.stringify(canon(x)) === JSON.stringify(canon(y));
+  const prog = s => clone({ xp: s.xp, days: s.days, devDays: s.devDays, lessons: s.lessons, stats: s.stats, conf: s.conf, streak: s.streak, bestStreak: s.bestStreak, lastActive: s.lastActive });
+  // dos dispositivos que practican por separado
+  const A = M.store.ensureDev(M.store.defaults(), "celu"), B = M.store.ensureDev(M.store.defaults(), "compu");
+  A.settings.voice = "grave"; B.settings.voice = "aguda";
+  M.finishLesson(A, "i1-1", 9, 10, "2026-12-01"); M.finishLesson(A, "i1-2", 5, 10, "2026-12-02");
+  M.finishLesson(B, "i1-1", 6, 10, "2026-12-02"); M.finishLesson(B, "g-1", 10, 10, "2026-12-03");
+  const qa = M.gens.interval(M.rng(1), { set: ["M3", "P5"], dir: ["asc"], force: ["M3", "asc"] }, ctx);
+  for (let i = 0; i < 3; i++) M.record(A, qa, false, "P5", "2026-12-02");
+  for (let i = 0; i < 5; i++) M.record(B, qa, true, null, "2026-12-03");
+  const AB = M.store.merge(A, B), BA = M.store.merge(B, A);
+  ok(AB.xp === A.xp + B.xp, `el XP se suma sin duplicar (${A.xp} + ${B.xp} = ${AB.xp})`);
+  ok(AB.days["2026-12-02"] === A.days["2026-12-02"] + B.days["2026-12-02"], "el mismo día en dos dispositivos se suma");
+  ok(AB.streak === 3 && AB.lastActive === "2026-12-03" && AB.bestStreak >= 3, `la racha sale de los días combinados (${AB.streak})`);
+  ok(AB.lessons["i1-1"].stars === 3 && AB.lessons["i1-1"].best === 90 && AB.lessons["g-1"] && AB.lessons["i1-2"], "lecciones: lo mejor de cada una y todas las de los dos");
+  ok(AB.stats["int:M3:asc"].n === 5, "stats: queda el ítem más practicado");
+  ok(AB.conf["int|M3|P5"] === 3, "las confusiones se conservan");
+  ok(same(prog(AB), prog(BA)), "no importa el orden");
+  ok(AB.settings.voice === "grave" && BA.settings.voice === "aguda" && AB.dev === "celu", "los ajustes y el id son de cada dispositivo");
+  ok(same(prog(M.store.merge(AB, AB)), prog(AB)) && same(prog(M.store.merge(AB, A)), prog(AB)), "es idempotente: sincronizar dos veces no cambia nada");
+  // después de sincronizar, cada uno sigue practicando y se vuelve a combinar
+  const A2 = M.store.merge(A, B), B2 = M.store.merge(B, A);
+  M.addXp(A2, 7, "2026-12-04"); M.addXp(B2, 4, "2026-12-04");
+  const F = M.store.merge(A2, B2);
+  ok(F.xp === AB.xp + 11 && F.days["2026-12-04"] === 11 && F.streak === 4, "la segunda ronda suma lo nuevo de los dos");
+  ok(same(prog(M.store.merge(F, B2)), prog(F)), "volver a mezclar con un estado viejo no resta nada");
+  ok(M.store.merge(A, { app: "otra" }).xp === A.xp && M.store.merge(A, null).xp === A.xp, "un remoto inválido no rompe nada");
+  // progreso de la versión 1 (sin dispositivos): sus días pasan al dispositivo
+  const v1 = { app: "musilingo", version: 1, xp: 25, streak: 1, bestStreak: 1, lastActive: "2026-12-07", days: { "2026-12-07": 25 }, lessons: {}, stats: {}, conf: {}, settings: {} };
+  const m1 = M.store.ensureDev(M.store.migrate(v1), "viejo");
+  ok(m1.xp === 25 && m1.devDays.viejo["2026-12-07"] === 25 && m1.streak === 1, "migración de la versión 1 sin perder XP");
+  ok(!("sync" in M.store.exportable({ ...A, sync: { code: "x" } })), "el código de sincronización no se sube");
+  ok(/^[a-z2-7]{32}$/.test(M.newId(32)), "newId da 32 caracteres base32");
+}
+
 /* ---------- archivos ---------- */
 section("archivos de la PWA");
 {
@@ -231,7 +271,7 @@ section("archivos de la PWA");
   const content = arr(sw.match(/const CONTENT = \[([^\]]*)\]/)[1]);
   for (const f of fs.readdirSync(path.join(ROOT, "content"))) ok(content.includes("content/" + f), `service worker: CONTENT incluye content/${f}`);
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  for (const f of ["engine.js", "audio.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
+  for (const f of ["engine.js", "audio.js", "sync.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
   for (const i of man.icons) ok(fs.existsSync(path.join(ROOT, i.src)), `manifest: existe ${i.src}`);
   // los ids de los ejercicios del gimnasio existen

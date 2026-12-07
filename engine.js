@@ -512,23 +512,91 @@
   M.today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   M.dayDiff = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
 
+  // id aleatorio en base32 (minúsculas y 2-7): sirve para el dispositivo y para el código de sincronización
+  M.newId = function (n = 32) {
+    const abc = "abcdefghijklmnopqrstuvwxyz234567", out = [];
+    const c = root.crypto && root.crypto.getRandomValues ? root.crypto.getRandomValues(new Uint8Array(n)) : null;
+    for (let i = 0; i < n; i++) out.push(abc[(c ? c[i] : Math.floor(Math.random() * 256)) % 32]);
+    return out.join("");
+  };
+
   M.store = {
     KEY: "musilingo-v1",
+    // Campos de este dispositivo: no viajan en la sincronización (o viajan pero no pisan los del otro).
+    LOCAL: ["settings", "dev", "sync", "gym", "onboarded"],
     defaults: () => ({
-      app: "musilingo", version: 1,
+      app: "musilingo", version: 2,
       xp: 0, streak: 0, bestStreak: 0, lastActive: null, days: {},
+      dev: null, // id de este dispositivo
+      devDays: {}, // dispositivo -> { fecha: xp }. xp, days, racha y lastActive se recalculan desde acá (recount)
       lessons: {}, // id -> { stars, best, runs }
       stats: {}, // item -> { n, ok, ewma, last }
       conf: {}, // "cat|correcta|elegida" -> veces
       settings: { notation: "lat", timbre: "piano", tempo: 1, lo: 48, hi: 72, voice: "media", theme: "auto", sfx: true, octaveFree: true, volume: 0.9 },
+      sync: null, // { code, at } si la sincronización está activa
       onboarded: false
     }),
+    valid: s => !!s && typeof s === "object" && s.app === "musilingo" && typeof s.stats === "object" && typeof s.lessons === "object",
     migrate(s) {
       const d = M.store.defaults();
-      if (!s || s.app !== "musilingo") return d;
+      if (!M.store.valid(s)) return d;
       const out = Object.assign(d, s);
       out.settings = Object.assign(M.store.defaults().settings, s.settings || {});
+      out.devDays = out.devDays || {};
+      out.version = 2;
       return out;
+    },
+    // Le asigna un id a este dispositivo. Los días de la versión 1 (sin dispositivos) pasan a ser de este.
+    ensureDev(S, id) {
+      if (!S.dev) {
+        S.dev = id || M.newId(10);
+        if (!Object.keys(S.devDays).length && Object.keys(S.days || {}).length) S.devDays[S.dev] = Object.assign({}, S.days);
+      }
+      S.devDays[S.dev] = S.devDays[S.dev] || {};
+      return M.store.recount(S);
+    },
+    // Recalcula xp, days, lastActive y la racha desde devDays.
+    recount(S) {
+      const days = {};
+      for (const dd of Object.values(S.devDays)) for (const [d, x] of Object.entries(dd)) if (x > 0) days[d] = (days[d] || 0) + x;
+      S.days = days;
+      S.xp = Object.values(days).reduce((a, b) => a + b, 0);
+      const ds = Object.keys(days).sort();
+      let best = 0, run = 0, prev = null;
+      for (const d of ds) { run = prev && M.dayDiff(prev, d) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+      S.lastActive = prev;
+      S.streak = run;
+      S.bestStreak = Math.max(S.bestStreak || 0, best);
+      return S;
+    },
+    // Combina dos progresos sin perder nada: es idempotente y no importa el orden. `a` es el de este dispositivo
+    // (de él salen los ajustes); de `b` solo se toma el progreso.
+    merge(a, b) {
+      const out = M.store.migrate(JSON.parse(JSON.stringify(a)));
+      if (!M.store.valid(b)) return out;
+      b = M.store.migrate(JSON.parse(JSON.stringify(b)));
+      for (const [dev, dd] of Object.entries(b.devDays)) {
+        const o = out.devDays[dev] || (out.devDays[dev] = {});
+        for (const [d, x] of Object.entries(dd)) o[d] = Math.max(o[d] || 0, x);
+      }
+      for (const [id, L] of Object.entries(b.lessons)) {
+        const o = out.lessons[id];
+        out.lessons[id] = o ? { stars: Math.max(o.stars, L.stars), best: Math.max(o.best, L.best), runs: Math.max(o.runs, L.runs) } : L;
+      }
+      for (const [k, st] of Object.entries(b.stats)) {
+        const o = out.stats[k];
+        if (!o || st.n > o.n || (st.n === o.n && (st.last || "") > (o.last || ""))) out.stats[k] = st;
+      }
+      for (const [k, v] of Object.entries(b.conf)) out.conf[k] = Math.max(out.conf[k] || 0, v);
+      out.bestStreak = Math.max(out.bestStreak || 0, b.bestStreak || 0);
+      out.onboarded = out.onboarded || b.onboarded;
+      return M.store.recount(out);
+    },
+    // Lo que se sube: el progreso, sin los ajustes de este dispositivo.
+    exportable(S) {
+      const o = JSON.parse(JSON.stringify(S));
+      delete o.sync; delete o.gym;
+      return o;
     }
   };
   M.VOICES = {
@@ -550,15 +618,10 @@
     return S;
   };
   M.addXp = function (S, xp, now = M.today()) {
-    if (S.lastActive !== now) {
-      const gap = S.lastActive ? M.dayDiff(S.lastActive, now) : null;
-      S.streak = gap === 1 ? S.streak + 1 : 1;
-      S.lastActive = now;
-    }
-    S.bestStreak = Math.max(S.bestStreak, S.streak);
-    S.xp += xp;
-    S.days[now] = (S.days[now] || 0) + xp;
-    return S;
+    M.store.ensureDev(S);
+    const dd = S.devDays[S.dev];
+    dd[now] = (dd[now] || 0) + xp;
+    return M.store.recount(S);
   };
   // racha vigente: si el último día activo fue antes de ayer, se cortó
   M.liveStreak = (S, now = M.today()) => (S.lastActive && M.dayDiff(S.lastActive, now) <= 1 ? S.streak : 0);

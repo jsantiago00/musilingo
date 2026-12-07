@@ -10,6 +10,8 @@
 | `audio.js` | `M.audio` (`A`): síntesis con Web Audio (`piano`, `suave`, `guitarra`), `A.play(eventos)`, `A.note`, `A.sfx`, y el micrófono (`A.mic.start/read/stop`). |
 | `content/curso.js` | `M.registerCourse({ units })`: unidades → lecciones con `intro` (HTML) y `ex` (lista de `{ gen, p, w }`). |
 | `index.html` | UI: router por hash (`#/`, `#/leccion/id`, `#/jugar`, `#/fin`, `#/practicar[/tipo]`, `#/herramientas[/tab]`, `#/progreso`, `#/ajustes`), sesión (`SES`), canto, gimnasio (`GYM`), herramientas, progreso y ajustes. |
+| `sync.js` | `M.sync`: sincronización entre dispositivos **sin cuenta**, por la API REST de Firestore (sin SDK). Ver «Sincronización». |
+| `firestore.rules`, `firebase.json`, `.firebaserc` | Reglas de Firestore del proyecto `musilingo-jss`. |
 | `service-worker.js` | `CACHE` y `CONTENT`. **Subí `CACHE` (`musilingo-vN`) en cada cambio publicado.** Todo archivo nuevo de `content/` va en `CONTENT` (lo verifica un test). |
 
 ## Eventos de audio
@@ -44,6 +46,24 @@ Los ejemplos de la teoría usan `pl(spec, texto)`; `spec`: `int:ID:dir`, `ch:q`,
 `node tests/run-tests.mjs` (200 instancias por lección; `20` para una pasada rápida) tiene que terminar en `… chequeos, 0 fallas`. Cada pregunta se verifica **desde lo que suena**: el test recalcula el intervalo, el acorde, la escala, el grado o la progresión a partir de las notas de `play` (la tonalidad sale del bajo de la cadencia) y lo compara con `answer`. Si agregás un generador nuevo, sumale su verificación en `verify()` de `tests/run-tests.mjs`.
 
 Para ver la UI: `python -m http.server 4173` y abrir `http://127.0.0.1:4173/`. En la consola, `musilingoDebug.preview("interval", { set: ["M3", "P5"] }, 7)` muestra una pregunta.
+
+## Publicación
+
+- **En línea:** https://santiagososa.com.ar/musilingo/ (GitHub Pages del repo `jsantiago00/musilingo`, rama `main`, raíz; el dominio es el de la página personal del usuario). HTTPS forzado: lo necesita el micrófono.
+- **Para publicar:** tests en verde, subí `CACHE` en `service-worker.js` y `git push`. Pages se actualiza solo en uno o dos minutos.
+
+## Sincronización
+
+- **Proyecto de Firebase:** `musilingo-jss` (app web `musilingo-web`, Firestore en `southamerica-east1`). Se creó el 7/12/2026 borrando el proyecto `estudiantes-f678f`, que no usaba ninguna app (el plan gratis permite 10 proyectos).
+- **Sin login:** activar el login de Google exige pasos en la consola de Firebase que no se pueden hacer por API. Por eso cada progreso vive en `sync/{código}`: el código tiene 32 caracteres base32 (160 bits), viaja en el link `#/vincular/{código}` y funciona como contraseña. Las reglas solo dejan `get`/`create`/`update` con un código válido y los campos `data` (JSON en texto, menos de 600 kB), `app` y `updatedAt`. No se puede listar ni borrar.
+- **Cada sincronización:** baja lo remoto, lo combina con lo local (`M.store.merge`) y sube el resultado. Corre al abrir la app, al volver a ella (`visibilitychange`), al recuperar internet y 3 s después de cada `save()`.
+- **`M.store.merge`** es idempotente y no depende del orden (tiene tests):
+  - el XP va por dispositivo (`devDays[dev][fecha]`), y `xp`, `days`, `lastActive` y la racha se recalculan desde ahí (`recount`);
+  - de las lecciones queda el máximo de estrellas, de mejor resultado y de intentos;
+  - de cada estadística queda la del dispositivo con más respuestas;
+  - las confusiones se combinan con el máximo.
+  - Los ajustes, `dev` y `sync` son de cada dispositivo. **Si cambia el estado guardado, actualizá `migrate`, `merge` y sus tests.**
+- **Para pasar a login con Google en el futuro:** en la consola, Authentication → Comenzar → Google, y sumar `santiagososa.com.ar` a los dominios autorizados. Después, en `sync.js`, usar `users/{uid}` como efecen.
 
 ## Decisiones
 

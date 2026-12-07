@@ -1,9 +1,9 @@
 // Service worker de musilingo: precachea todo para funcionar offline.
 // Al publicar cambios, subí CACHE para que los celulares bajen la versión nueva.
-const CACHE = "musilingo-v2";
+const CACHE = "musilingo-v3";
 const CONTENT = ["content/curso.js"];
 const PRECACHE = [
-  "./", "index.html", "engine.js", "audio.js", "manifest.json", ...CONTENT,
+  "./", "index.html", "engine.js", "audio.js", "sync.js", "manifest.json", ...CONTENT,
   "assets/fonts/nunito-latin-wght.woff2", "assets/img/trino.svg",
   "assets/icons/icon-192.png", "assets/icons/icon-512.png", "assets/icons/icon-180.png", "assets/icons/icon-maskable-512.png"
 ];
