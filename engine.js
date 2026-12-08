@@ -533,7 +533,7 @@
       stats: {}, // item -> { n, ok, ewma, last }
       conf: {}, // "cat|correcta|elegida" -> veces
       settings: { notation: "lat", timbre: "piano", tempo: 1, lo: 48, hi: 72, voice: "media", theme: "auto", sfx: true, octaveFree: true, volume: 0.9 },
-      sync: null, // { code, at } si la sincronización está activa
+      sync: null, // { at }: cuándo se sincronizó por última vez con la cuenta de Google
       onboarded: false
     }),
     valid: s => !!s && typeof s === "object" && s.app === "musilingo" && typeof s.stats === "object" && typeof s.lessons === "object",
@@ -543,6 +543,7 @@
       const out = Object.assign(d, s);
       out.settings = Object.assign(M.store.defaults().settings, s.settings || {});
       out.devDays = out.devDays || {};
+      if (out.sync && out.sync.code) out.sync = null; // la sincronización por link secreto ya no existe
       out.version = 2;
       return out;
     },

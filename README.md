@@ -2,7 +2,7 @@
 
 PWA tipo Duolingo para **entrenar el oído musical** en sesiones de 5-10 minutos por día: altura, intervalos, grados de la escala (do móvil), acordes, escalas y modos, armonía de oído, dictado melódico y canto con micrófono. Funciona offline, se instala en el celu y guarda el progreso en el navegador. La mascota es **Trino**, un canario.
 
-**En línea:** https://santiagososa.com.ar/musilingo/ · El progreso se puede sincronizar entre dispositivos con un link secreto (Ajustes → Sincronizar), sin cuenta.
+**En línea:** https://santiagososa.com.ar/musilingo/ · El progreso se sincroniza entre dispositivos entrando con Google (Ajustes → Tu cuenta).
 
 Todo el sonido se sintetiza con Web Audio (piano, sonido suave y guitarra por Karplus-Strong): no hay muestras de audio.
 
@@ -23,8 +23,7 @@ Para usar el micrófono desde el celu hace falta **https** (por ejemplo, GitHub 
 index.html            la UI y el CSS (<script id="app-script">)
 engine.js             motor: teoría musical, generadores de ejercicios, detector de altura (YIN), progreso y estado
 audio.js              síntesis (Web Audio) y micrófono
-sync.js               sincronización entre dispositivos (Firestore por REST, sin cuenta)
-firestore.rules       reglas de Firestore (proyecto musilingo-jss)
+sync.js               login con Google y sincronización (Firebase del proyecto de efecen; las reglas están en ese repo)
 content/curso.js      el curso: unidades → lecciones (teoría + ejercicios), solo datos
 service-worker.js     precache offline (stale-while-revalidate)
 manifest.json         PWA

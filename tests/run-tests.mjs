@@ -257,7 +257,8 @@ section("sincronización (merge)");
   const v1 = { app: "musilingo", version: 1, xp: 25, streak: 1, bestStreak: 1, lastActive: "2026-12-07", days: { "2026-12-07": 25 }, lessons: {}, stats: {}, conf: {}, settings: {} };
   const m1 = M.store.ensureDev(M.store.migrate(v1), "viejo");
   ok(m1.xp === 25 && m1.devDays.viejo["2026-12-07"] === 25 && m1.streak === 1, "migración de la versión 1 sin perder XP");
-  ok(!("sync" in M.store.exportable({ ...A, sync: { code: "x" } })), "el código de sincronización no se sube");
+  ok(!("sync" in M.store.exportable({ ...A, sync: { at: 1 } })), "el estado de sincronización no se sube");
+  ok(M.store.migrate({ ...A, sync: { code: "x".repeat(32), at: 1 } }).sync === null, "la migración descarta el link secreto viejo");
   ok(/^[a-z2-7]{32}$/.test(M.newId(32)), "newId da 32 caracteres base32");
 }
 

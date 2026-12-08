@@ -10,8 +10,7 @@
 | `audio.js` | `M.audio` (`A`): síntesis con Web Audio (`piano`, `suave`, `guitarra`), `A.play(eventos)`, `A.note`, `A.sfx`, y el micrófono (`A.mic.start/read/stop`). |
 | `content/curso.js` | `M.registerCourse({ units })`: unidades → lecciones con `intro` (HTML) y `ex` (lista de `{ gen, p, w }`). |
 | `index.html` | UI: router por hash (`#/`, `#/leccion/id`, `#/jugar`, `#/fin`, `#/practicar[/tipo]`, `#/herramientas[/tab]`, `#/progreso`, `#/ajustes`), sesión (`SES`), canto, gimnasio (`GYM`), herramientas, progreso y ajustes. |
-| `sync.js` | `M.sync`: sincronización entre dispositivos **sin cuenta**, por la API REST de Firestore (sin SDK). Ver «Sincronización». |
-| `firestore.rules`, `firebase.json`, `.firebaserc` | Reglas de Firestore del proyecto `musilingo-jss`. |
+| `sync.js` | `M.sync` (módulo ES, SDK de Firebase desde gstatic): login con Google y sincronización entre dispositivos. Ver «Sincronización». |
 | `service-worker.js` | `CACHE` y `CONTENT`. **Subí `CACHE` (`musilingo-vN`) en cada cambio publicado.** Todo archivo nuevo de `content/` va en `CONTENT` (lo verifica un test). |
 
 ## Eventos de audio
@@ -54,16 +53,17 @@ Para ver la UI: `python -m http.server 4173` y abrir `http://127.0.0.1:4173/`. E
 
 ## Sincronización
 
-- **Proyecto de Firebase:** `musilingo-jss` (app web `musilingo-web`, Firestore en `southamerica-east1`). Se creó el 7/12/2026 borrando el proyecto `estudiantes-f678f`, que no usaba ninguna app (el plan gratis permite 10 proyectos).
-- **Sin login:** activar el login de Google exige pasos en la consola de Firebase que no se pueden hacer por API. Por eso cada progreso vive en `sync/{código}`: el código tiene 32 caracteres base32 (160 bits), viaja en el link `#/vincular/{código}` y funciona como contraseña. Las reglas solo dejan `get`/`create`/`update` con un código válido y los campos `data` (JSON en texto, menos de 600 kB), `app` y `updatedAt`. No se puede listar ni borrar.
-- **Cada sincronización:** baja lo remoto, lo combina con lo local (`M.store.merge`) y sube el resultado. Corre al abrir la app, al volver a ella (`visibilitychange`), al recuperar internet y 3 s después de cada `save()`.
+- **Login con Google en el proyecto de efecen (`efecen-46bfd`).** Ese proyecto ya tenía Google activo y `santiagososa.com.ar` autorizado. En un proyecto nuevo, activar Authentication por API exige facturación, y desde la consola lleva clics. El progreso vive en `musilingo/{uid}` (campos `data`, JSON en texto de menos de 900 kB; `app == "musilingo"`; `updatedAt`). Solo el dueño lee y escribe.
+- **Las reglas están en el repo de efecen** (`jsantiago00/efecen`, `firestore.rules`, bloque `musilingo/{uid}`). Este repo no tiene configuración de Firebase a propósito: un `firebase deploy` acá pisaría las reglas de efecen. Para cambiar las reglas, editá las de efecen y desplegá desde allá.
+- **Sin internet** el módulo no carga (importa el SDK de gstatic) y la app funciona igual, sin la tarjeta de cuenta.
+- **Antes** (7/12/2026) hubo una sincronización por link secreto en el proyecto `musilingo-jss`. `migrate` descarta el código viejo y `#/vincular/…` manda a Ajustes.
+- **Cada sincronización:** baja lo remoto, lo combina con lo local (`M.store.merge`) y sube el resultado. Corre al entrar (`onAuthStateChanged`), al volver a la app (`visibilitychange`, y al irse sube lo pendiente), al recuperar internet y 3 s después de cada `save()`.
 - **`M.store.merge`** es idempotente y no depende del orden (tiene tests):
   - el XP va por dispositivo (`devDays[dev][fecha]`), y `xp`, `days`, `lastActive` y la racha se recalculan desde ahí (`recount`);
   - de las lecciones queda el máximo de estrellas, de mejor resultado y de intentos;
   - de cada estadística queda la del dispositivo con más respuestas;
   - las confusiones se combinan con el máximo.
   - Los ajustes, `dev` y `sync` son de cada dispositivo. **Si cambia el estado guardado, actualizá `migrate`, `merge` y sus tests.**
-- **Para pasar a login con Google en el futuro:** en la consola, Authentication → Comenzar → Google, y sumar `santiagososa.com.ar` a los dominios autorizados. Después, en `sync.js`, usar `users/{uid}` como efecen.
 
 ## Decisiones
 
