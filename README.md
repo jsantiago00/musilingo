@@ -1,6 +1,6 @@
 # musilingo
 
-PWA tipo Duolingo para **entrenar el oído musical** en sesiones de 5-10 minutos por día: altura, intervalos, grados de la escala (do móvil), acordes, escalas y modos, armonía de oído, dictado melódico, canto con micrófono y lectura y escritura en el pentagrama (con un editor para escribir melodías y escucharlas). Funciona offline, se instala en el celu y guarda el progreso en el navegador. La mascota es **Trino**, un canario.
+PWA tipo Duolingo para **entrenar el oído musical** en sesiones de 5-10 minutos por día: altura, intervalos, grados de la escala (do móvil), acordes, escalas y modos, armonía de oído, dictado melódico, canto con micrófono y lectura y escritura en el pentagrama (con un editor para escribir melodías y escucharlas). Funciona offline, se instala en el celu y guarda el progreso en el navegador. La mascota es **Trino**, un gatito con una corchea.
 
 **En línea:** https://santiagososa.com.ar/musilingo/ · El progreso se sincroniza entre dispositivos entrando con Google (Ajustes → Tu cuenta).
 

@@ -145,6 +145,10 @@ p { margin: .5em 0; }
 .t-sing .tn-2 { animation-name: fly2; animation-delay: 1.2s; }
 @keyframes fly { 0% { transform: translate(-7px, 16px) scale(.35) rotate(-14deg); opacity: 0; } 18%, 70% { opacity: 1; } 100% { transform: translate(6px, -16px) scale(1) rotate(12deg); opacity: 0; } }
 @keyframes fly2 { 0% { transform: translate(-7px, 16px) scale(.3) rotate(10deg); opacity: 0; } 18%, 70% { opacity: 1; } 100% { transform: translate(14px, -8px) scale(.85) rotate(-10deg); opacity: 0; } }
+.trino .tail { transform-box: fill-box; transform-origin: 0% 100%; }
+.t-happy .tail, .t-sing .tail { animation: wag 1.8s ease-in-out infinite; }
+.t-sing .tail { animation-duration: .9s; }
+@keyframes wag { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
 .t-happy .eye, .t-sing .eye { transform-origin: center; animation: blink 5s infinite; }
 @keyframes blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
 .bubble { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; font-weight: 700; }

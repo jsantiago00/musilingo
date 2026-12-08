@@ -1,6 +1,6 @@
 # musilingo: guía para continuar el trabajo
 
-**musilingo** es una PWA estilo Duolingo para entrenar el oído musical (audioperceptiva): escuchar, reconocer intervalos, grados, acordes, escalas y progresiones, escribir melodías de oído, cantar afinado y leer y escribir en el pentagrama. Es la hermana de **efecen** (`jsantiago00/efecen`) y sigue sus convenciones: HTML, CSS y JS vanilla, sin build, todo en localStorage, texto en español rioplatense (voseo). La mascota es **Trino**, un canario (ids y archivos: `trino`).
+**musilingo** es una PWA estilo Duolingo para entrenar el oído musical (audioperceptiva): escuchar, reconocer intervalos, grados, acordes, escalas y progresiones, escribir melodías de oído, cantar afinado y leer y escribir en el pentagrama. Es la hermana de **efecen** (`jsantiago00/efecen`) y sigue sus convenciones: HTML, CSS y JS vanilla, sin build, todo en localStorage, texto en español rioplatense (voseo). La mascota es **Trino**, un gatito naranja con una corchea (ids y archivos: `trino`).
 
 ## Estructura
 
@@ -8,7 +8,7 @@
 |---|---|
 | `engine.js` | `window.Musi` (`M`): RNG con semilla, teoría (`INTERVALS`, `CHORDS`, `SCALES`, `ROMAN`, `PROGRESSIONS`, `noteName` con armadura, `spellInterval`), voicings, eventos de audio, **generadores** (`M.gens`), `questionFor` (repaso), `detectPitch` (YIN), estado (`M.store`, `record`, `addXp`, `finishLesson`, `weakItems`, `topConfusions`). No toca DOM ni audio: lo cargan los tests. |
 | `staff.js` | `M.staff`: dibuja partituras en SVG sin fuentes musicales (`svg`, `layout`, `figure`). Devuelve texto, no toca el DOM: lo cargan los tests. |
-| `trino.js` | `M.trino(mood, cls, { note, still })`: la mascota en SVG (texto). `happy` balancea la corchea, `sing` abre el pico y le salen corcheas, `sad` cierra el ojo. Las animaciones son CSS en `index.html` (`.t-happy`, `.t-sing`). `node tools/make_icons.mjs` regenera desde acá `assets/img/trino.svg` y los PNG de la PWA. |
+| `trino.js` | `M.trino(mood, cls, { note, still })`: la mascota en SVG (texto). `happy` balancea la corchea y mueve la cola, `sing` abre la boca, mueve la cabeza y le salen corcheas, `sad` baja las cejas. Las animaciones son CSS en `index.html` (`.t-happy`, `.t-sing`). `node tools/make_icons.mjs` regenera desde acá `assets/img/trino.svg` y los PNG de la PWA. |
 | `audio.js` | `M.audio` (`A`): síntesis con Web Audio (`piano`, `suave`, `guitarra`), `A.play(eventos)`, `A.note`, `A.sfx`, y el micrófono (`A.mic.start/read/stop`). |
 | `content/curso.js` | `M.registerCourse({ units })`: unidades → lecciones con `intro` (HTML) y `ex` (lista de `{ gen, p, w }`). |
 | `index.html` | UI: router por hash (`#/`, `#/leccion/id`, `#/jugar`, `#/fin`, `#/practicar[/tipo]`, `#/herramientas[/tab]`, `#/progreso`, `#/ajustes`), sesión (`SES`), canto, gimnasio (`GYM`), herramientas, progreso y ajustes. |
