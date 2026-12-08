@@ -22,6 +22,7 @@ Para usar el micrófono desde el celu hace falta **https** (por ejemplo, GitHub 
 ```
 index.html            la UI y el CSS (<script id="app-script">)
 engine.js             motor: teoría musical, generadores de ejercicios, detector de altura (YIN), progreso y estado
+trino.js              Trino, la mascota, en SVG (con la corchea animada)
 staff.js              dibuja partituras en SVG (claves, armaduras, figuras, silencios, alteraciones)
 audio.js              síntesis (Web Audio) y micrófono
 sync.js               login con Google y sincronización (Firebase, proyecto musilingo-jss)
@@ -31,7 +32,7 @@ service-worker.js     precache offline (stale-while-revalidate)
 manifest.json         PWA
 assets/               fuente Nunito, íconos, Trino
 tests/run-tests.mjs   tests del motor y del curso
-tools/make_icons.py   regenera los PNG de la PWA
+tools/make_icons.mjs  regenera el favicon y los PNG de la PWA desde trino.js (usa Edge o Chrome)
 ```
 
 ## Tests

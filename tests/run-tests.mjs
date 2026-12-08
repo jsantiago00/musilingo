@@ -10,7 +10,7 @@ const N = +process.argv[2] || 200;
 const sandbox = { console, Math, Date, Float32Array, Object, Array, String, Number, JSON, Set, Map };
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-for (const f of ["engine.js", "staff.js", "content/curso.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), sandbox, { filename: f });
+for (const f of ["engine.js", "staff.js", "trino.js", "content/curso.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), sandbox, { filename: f });
 const M = sandbox.Musi;
 
 let checks = 0, fails = 0;
@@ -377,6 +377,19 @@ section("sincronización (merge)");
   }
 }
 
+/* ---------- Trino ---------- */
+section("Trino");
+{
+  for (const mood of ["happy", "sing", "sad"]) {
+    const s = M.trino(mood, "x", { note: "#fff" });
+    ok(s.startsWith("<svg") && s.endsWith("</svg>"), `trino ${mood}: es un svg`);
+    ok((s.match(/<g[ >]/g) || []).length === s.split("</g>").length - 1, `trino ${mood}: grupos cerrados`);
+    ok(!/undefined|NaN/.test(s), `trino ${mood}: sin valores vacíos`);
+    ok((s.match(/class="tn /g) || []).length === { happy: 1, sing: 2, sad: 0 }[mood], `trino ${mood}: corcheas`);
+  }
+  ok(!/class="trino t-/.test(M.trino("happy", "", { still: true })), "trino quieto: sin animación");
+}
+
 /* ---------- archivos ---------- */
 section("archivos de la PWA");
 {
@@ -387,7 +400,7 @@ section("archivos de la PWA");
   const content = arr(sw.match(/const CONTENT = \[([^\]]*)\]/)[1]);
   for (const f of fs.readdirSync(path.join(ROOT, "content"))) ok(content.includes("content/" + f), `service worker: CONTENT incluye content/${f}`);
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  for (const f of ["engine.js", "staff.js", "audio.js", "sync.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
+  for (const f of ["engine.js", "staff.js", "trino.js", "audio.js", "sync.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
   for (const i of man.icons) ok(fs.existsSync(path.join(ROOT, i.src)), `manifest: existe ${i.src}`);
   // los ids de los ejercicios del gimnasio existen

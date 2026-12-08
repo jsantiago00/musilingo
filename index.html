@@ -94,6 +94,7 @@ p { margin: .5em 0; }
 .nav button { background: none; border: 0; padding: 10px 2px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .72rem; font-weight: 800; color: var(--muted); }
 .nav button .ic { width: 26px; height: 26px; }
 .nav button.on { color: var(--primary); }
+.nav-logo { display: none; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -135,8 +136,17 @@ p { margin: .5em 0; }
 
 /* ---------- Trino ---------- */
 .trino { display: block; overflow: visible; }
-.trino .note { animation: float 2.4s ease-in-out infinite; transform-origin: center; }
-@keyframes float { 0%, 100% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(-4px); opacity: .7; } }
+.trino .tn, .trino .tb, .trino .eye { transform-box: fill-box; }
+.t-happy .tn-sway { transform-origin: 30% 95%; animation: sway 2.6s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: translate(0, 0) rotate(-9deg); } 50% { transform: translate(1.5px, -5px) rotate(11deg); } }
+.t-sing .tb { transform-origin: 50% 100%; animation: bob .9s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: none; } 50% { transform: rotate(-4deg) translateY(-1px); } }
+.t-sing .tn-fly { transform-origin: 30% 95%; opacity: 0; animation: fly 2.4s ease-out infinite; }
+.t-sing .tn-2 { animation-name: fly2; animation-delay: 1.2s; }
+@keyframes fly { 0% { transform: translate(-7px, 16px) scale(.35) rotate(-14deg); opacity: 0; } 18%, 70% { opacity: 1; } 100% { transform: translate(6px, -16px) scale(1) rotate(12deg); opacity: 0; } }
+@keyframes fly2 { 0% { transform: translate(-7px, 16px) scale(.3) rotate(10deg); opacity: 0; } 18%, 70% { opacity: 1; } 100% { transform: translate(14px, -8px) scale(.85) rotate(-10deg); opacity: 0; } }
+.t-happy .eye, .t-sing .eye { transform-origin: center; animation: blink 5s infinite; }
+@keyframes blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
 .bubble { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; font-weight: 700; }
 .mascot-row { display: flex; align-items: flex-end; gap: 10px; }
 .mascot-row .trino { width: 72px; height: 72px; flex: none; }
@@ -281,14 +291,82 @@ details.fold summary { font-weight: 900; cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 800; z-index: 50; }
 
 @media (min-width: 720px) {
+  .screen { padding-top: 24px; }
   .opts { grid-template-columns: repeat(3, 1fr); }
   .opts.two { grid-template-columns: repeat(2, 1fr); }
+  .prompt { font-size: 1.25rem; }
+}
+
+/* ---------- pantallas anchas: compu y tablet acostada ----------
+   Arriba de 960 px la barra de abajo pasa a ser una columna a la izquierda y las pantallas usan
+   el ancho. Cada pantalla reparte sus tarjetas según el ancho que le queda (container queries). */
+.screen { container: screen / inline-size; }
+.home-grid, .home-side, .home-main { display: contents; }
+.only-wide { display: none !important; }
+.gym-grid, .masonry { display: flex; flex-direction: column; gap: 10px; }
+.masonry { gap: 16px; }
+.unit-link { display: flex; align-items: center; gap: 10px; background: none; border: 0; border-radius: 12px; padding: 6px 8px; margin: 0 -8px; text-align: left; }
+.unit-link .em { font-size: 1.4rem; }
+.unit-link b { display: block; font-size: .9rem; margin-bottom: 4px; }
+.unit-link .bar { display: block; height: 8px; }
+.unit { scroll-margin-top: 24px; }
+@container screen (min-width: 700px) {
+  .gym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .masonry { display: block; columns: 2; column-gap: 16px; }
+  .masonry > * { break-inside: avoid; margin-bottom: 16px; }
+  .stat-grid { grid-template-columns: repeat(4, 1fr); }
+}
+@container screen (min-width: 900px) {
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 28px; align-items: start; }
+  .home-main { display: flex; flex-direction: column; gap: 16px; grid-column: 1; grid-row: 1; }
+  .home-side { display: flex; flex-direction: column; gap: 16px; grid-column: 2; grid-row: 1; position: sticky; top: 24px;
+    max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; padding-bottom: 6px; }
+  .only-wide { display: flex !important; }
+  .path { padding: 24px 8px 20px; }
+}
+@media (min-width: 960px) {
+  :root { --side: 236px; }
+  .nav { top: 0; bottom: 0; right: auto; width: var(--side); border-top: 0; border-right: 2px solid var(--line);
+    padding: calc(22px + env(safe-area-inset-top)) 14px 20px; overflow-y: auto; }
+  .nav-inner { max-width: none; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .nav-logo { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 1.6rem; letter-spacing: -.02em; color: var(--primary); padding: 0 8px 18px; }
+  .nav-logo .trino { width: 46px; height: 46px; }
+  .nav button { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 14px; border-radius: 14px; border: 2px solid transparent;
+    font-size: .92rem; letter-spacing: .04em; text-transform: uppercase; }
+  .nav button .ic { width: 28px; height: 28px; }
+  .nav button.on { background: var(--primary-soft); border-color: var(--primary); }
+  body.has-nav #app { max-width: none; margin: 0 0 0 var(--side); }
+  body.has-nav .screen { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 36px 48px; }
+  body.has-nav .screen.narrow { max-width: 860px; }
+  .topbar .logo { display: none; }
+  .topbar { justify-content: flex-end; }
+  /* ejercicios y resultado: una columna, pero más ancha */
+  body:not(.has-nav) #app { max-width: 780px; }
+  .screen.full { padding-top: 28px; }
+  .sheet-inner { max-width: 748px; }
+  .sheet h3 { font-size: 1.45rem; }
+  .bigplay { width: 124px; height: 124px; }
+  .toast { bottom: 32px; }
+  .piano { height: 210px; }
+}
+@media (hover: hover) {
+  .nav button:not(.on):hover { background: var(--bg); color: var(--ink); }
+  .btn:not(:disabled):hover, .node:hover .dot, .bigplay:hover { filter: brightness(1.07); }
+  .opt:not(:disabled):hover, button.card:hover, .stx:hover { border-color: var(--primary); }
+  .unit-link:hover { background: var(--bg); }
+  .tog:not(:disabled):hover { border-color: var(--primary); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .t-sing .tn-fly { opacity: 1; animation: none !important; }
+  .t-sing .tn-2 { display: none; }
 }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <nav class="nav" id="nav"><div class="nav-inner">
+  <div class="nav-logo" id="navLogo"></div>
   <button data-go="#/"><svg class="ic"><use href="#i-home"/></svg>Aprender</button>
   <button data-go="#/practicar"><svg class="ic"><use href="#i-gym"/></svg>Practicar</button>
   <button data-go="#/herramientas"><svg class="ic"><use href="#i-keys"/></svg>Herramientas</button>
@@ -314,6 +392,7 @@ details.fold summary { font-weight: 900; cursor: pointer; }
 
 <script src="engine.js"></script>
 <script src="staff.js"></script>
+<script src="trino.js"></script>
 <script src="audio.js"></script>
 <script src="content/curso.js"></script>
 <script id="app-script">
@@ -322,6 +401,7 @@ details.fold summary { font-weight: 900; cursor: pointer; }
 const M = window.Musi, A = M.audio;
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app"), nav = $("#nav");
+$("#navLogo").innerHTML = M.trino("happy") + "<span>musilingo</span>";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ic = (n, cls = "") => `<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
 
@@ -352,24 +432,7 @@ function toast(msg) {
 }
 
 /* ================= Trino, la mascota ================= */
-function trino(mood = "happy", cls = "") {
-  const eye = mood === "sad"
-    ? `<path d="M55 49 q5 -5 10 0" stroke="#1E1B3A" stroke-width="3" fill="none" stroke-linecap="round"/>`
-    : `<circle cx="60" cy="47" r="5.5" fill="#1E1B3A"/><circle cx="62" cy="45" r="1.8" fill="#fff"/>`;
-  const note = mood === "sad" ? "" : `<g class="note"><path d="M88 22v14" stroke="var(--primary)" stroke-width="3" stroke-linecap="round"/><ellipse cx="85" cy="37" rx="4.5" ry="3.5" fill="var(--primary)"/><path d="M88 22q6 2 7 8" stroke="var(--primary)" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
-  const beak = mood === "sing" || mood === "happy"
-    ? `<path d="M74 51 L88 49 L76 55 Z" fill="#FF8A1F"/><path d="M75 56 L86 59 L74 60 Z" fill="#E36E0A"/>`
-    : `<path d="M74 52 L88 56 L74 60 Z" fill="#FF8A1F"/>`;
-  return `<svg class="trino ${cls}" viewBox="0 0 100 100" aria-hidden="true">
-    <ellipse cx="48" cy="93" rx="24" ry="4" fill="currentColor" opacity=".08"/>
-    <path d="M42 82v9M54 82v9M38 91h8M50 91h8" stroke="#E36E0A" stroke-width="3" stroke-linecap="round"/>
-    <path d="M22 62 q-10 4 -14 14 q10 -2 18 -6z" fill="#E0A21B"/>
-    <ellipse cx="48" cy="58" rx="30" ry="27" fill="#FFC23D"/>
-    <ellipse cx="52" cy="67" rx="18" ry="14" fill="#FFE08A"/>
-    <path d="M30 58 q8 -10 22 -4 q-6 14 -22 4z" fill="#F2A71B"/>
-    <path d="M44 32 q2 -10 8 -12 q-2 6 1 9 q3 -7 9 -7 q-4 5 -3 11z" fill="#F2A71B"/>
-    ${eye}<circle cx="66" cy="57" r="4" fill="#FF8FA3" opacity=".6"/>${beak}${note}</svg>`;
-}
+const trino = M.trino;
 
 /* ================= reproducción de ejemplos de la teoría ================= */
 function specEvents(spec) {
@@ -422,7 +485,8 @@ function route() {
   const sh = $("#sheet"); if (sh) sh.remove();
   const h = location.hash || "#/";
   const [, page, arg] = h.split("/");
-  nav.classList.toggle("hide", page === "jugar" || page === "fin");
+  const bare = page === "jugar" || page === "fin";
+  nav.classList.toggle("hide", bare); document.body.classList.toggle("has-nav", !bare);
   for (const b of nav.querySelectorAll("button")) b.classList.toggle("on", b.dataset.go === "#/" + (page || ""));
   window.scrollTo(0, 0);
   if (page === "leccion") return renderLesson(arg);
@@ -448,7 +512,7 @@ function renderHome() {
   const nx = nextLesson();
   const weak = M.weakItems(S);
   let html = `<div class="screen">
-    <div class="topbar"><div class="logo">${trino("happy")}musilingo</div>${chips()}</div>`;
+    <div class="topbar"><div class="logo">${trino("happy")}musilingo</div>${chips()}</div><div class="home-grid"><div class="home-side">`;
   if (!S.onboarded) {
     html += `<div class="card stack"><div class="mascot-row">${trino("sing")}<div class="bubble">¡Hola! Soy <b>Trino</b>. Vamos a entrenar tu oído de a poquito, unos minutos por día.</div></div>
       <p class="small muted">Antes de arrancar: ¿qué voz tenés? Así las notas para cantar te quedan cómodas (lo podés cambiar en Ajustes).</p>
@@ -460,9 +524,11 @@ function renderHome() {
       <div class="bar ${today >= goal ? "ok" : ""}" style="margin-top:6px"><i style="width:${Math.min(100, today / goal * 100)}%"></i></div></div></div>`;
   if (nx) html += `<button class="btn block big" data-go="#/leccion/${nx.id}">${ic("play")} Seguir: ${esc(nx.title)}</button>`;
   if (weak.length >= 3) html += `<button class="btn ghost block" id="reviewBtn">${ic("redo")} Repasar lo flojo (${weak.length})</button>`;
+  html += `<div class="card stack only-wide"><b>Tu camino</b>${M.course.units.map((u, ui) => { const d = u.lessons.filter(l => S.lessons[l.id] && S.lessons[l.id].stars).length;
+    return `<button class="unit-link" data-unit="${ui}"><span class="em">${u.icon}</span><span class="grow"><b>${ui + 1}. ${esc(u.title)}</b><span class="bar ${d === u.lessons.length ? "ok" : "pr"}"><i style="width:${d / u.lessons.length * 100}%"></i></span></span><span class="small muted">${d}/${u.lessons.length}</span></button>`; }).join("")}</div></div><div class="home-main">`;
   M.course.units.forEach((u, ui) => {
     const done = u.lessons.filter(l => S.lessons[l.id] && S.lessons[l.id].stars).length;
-    html += `<div class="unit" style="--c:${u.color}"><div class="unit-head" style="background:${u.color}"><span class="em">${u.icon}</span><div><h2>${ui + 1}. ${esc(u.title)}</h2><p>${esc(u.blurb)}</p><p><b>${done}/${u.lessons.length}</b> lecciones</p></div></div><div class="path">`;
+    html += `<div class="unit" id="u-${ui}" style="--c:${u.color}"><div class="unit-head" style="background:${u.color}"><span class="em">${u.icon}</span><div><h2>${ui + 1}. ${esc(u.title)}</h2><p>${esc(u.blurb)}</p><p><b>${done}/${u.lessons.length}</b> lecciones</p></div></div><div class="path">`;
     u.lessons.forEach((l, li) => {
       const L = S.lessons[l.id], stars = L ? L.stars : 0;
       const off = [0, 50, 70, 30, -30, -70, -50][li % 7];
@@ -472,8 +538,9 @@ function renderHome() {
     });
     html += `</div></div>`;
   });
-  html += `<p class="center small muted">Hecho con ♪ para entrenar el oído. Todo queda guardado en este dispositivo.</p></div>`;
+  html += `<p class="center small muted">Hecho con ♪ para entrenar el oído. Todo queda guardado en este dispositivo.</p></div></div></div>`;
   app.innerHTML = html;
+  app.querySelectorAll("[data-unit]").forEach(b => b.onclick = () => $("#u-" + b.dataset.unit).scrollIntoView({ behavior: "smooth", block: "start" }));
   const sb = $("#startBtn");
   if (sb) {
     $("#voiceSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.settings.voice = b.dataset.v; save(); renderHome(); };
@@ -487,7 +554,7 @@ function renderLesson(id) {
   const l = M.lesson(id);
   if (!l) { location.hash = "#/"; return; }
   const u = M.course.units[l.ui], L = S.lessons[id];
-  app.innerHTML = `<div class="screen">
+  app.innerHTML = `<div class="screen narrow">
     <div class="head"><button class="iconbtn" data-go="#/">${ic("back")}</button><div class="grow"><div class="small muted">${u.icon} ${esc(u.title)} · lección ${l.li + 1}</div><h1>${esc(l.title)}</h1></div></div>
     <div class="card theory">${l.intro}</div>
     ${L ? `<p class="center small muted">Tu mejor resultado: ${L.best}% · ${"★".repeat(L.stars)}</p>` : ""}
@@ -836,13 +903,13 @@ function renderPractice(k) {
   app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Practicar</h1>${chips()}</div>
     <p class="muted" style="margin:0">Entrenamiento libre: elegís qué practicar y seguís todo lo que quieras. Lo que más fallás sale más seguido.</p>
     <button class="btn ghost block" id="rev" ${weak.length ? "" : "disabled"}>${ic("redo")} Repasar lo flojo ${weak.length ? `(${weak.length})` : ""}</button>
-    <div class="stack">${Object.entries(GYM).map(([key, g]) => `<button class="card row" style="text-align:left" data-go="#/practicar/${key}"><span style="font-size:1.6rem">${g.icon}</span><b class="grow">${g.title}</b>${ic("play")}</button>`).join("")}</div></div>`;
+    <div class="gym-grid">${Object.entries(GYM).map(([key, g]) => `<button class="card row" style="text-align:left" data-go="#/practicar/${key}"><span style="font-size:1.6rem">${g.icon}</span><b class="grow">${g.title}</b>${ic("play")}</button>`).join("")}</div></div>`;
   $("#rev").onclick = startReview;
 }
 function renderGymCfg(k) {
   const g = GYM[k], c = gymCfg(k);
   const has = id => c.set.some(x => String(x) === String(id));
-  app.innerHTML = `<div class="screen"><div class="head"><button class="iconbtn" data-go="#/practicar">${ic("back")}</button><h1 class="grow">${g.icon} ${g.title}</h1></div>
+  app.innerHTML = `<div class="screen narrow"><div class="head"><button class="iconbtn" data-go="#/practicar">${ic("back")}</button><h1 class="grow">${g.icon} ${g.title}</h1></div>
     ${g.items.length ? `<div class="card stack"><b>¿Qué entra?</b><div class="lib-grid" id="items">${g.items.map(i => `<button class="tog ${has(i.id) ? "on" : ""}" data-id="${i.id}">${esc(i.label)}</button>`).join("")}</div>
       <div class="row"><button class="linkbtn" id="all">Todos</button><button class="linkbtn" id="none">Ninguno</button></div></div>` : ""}
     ${g.dirs ? `<div class="card stack"><b>Dirección</b><div class="lib-grid" id="dirs">${Object.entries(M.DIRS).map(([d, n]) => `<button class="tog ${c.dir.includes(d) ? "on" : ""}" data-d="${d}">${n}</button>`).join("")}</div></div>` : ""}
@@ -876,7 +943,7 @@ let toolTab = "piano";
 function renderTools(tab) {
   toolTab = tab || toolTab;
   const tabs = { piano: "Piano", partitura: "Pentagrama", afinador: "Afinador", biblio: "Biblioteca", refs: "Canciones" };
-  app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Herramientas</h1></div>
+  app.innerHTML = `<div class="screen narrow"><div class="head"><h1 class="grow">Herramientas</h1></div>
     <div class="seg tabs">${Object.entries(tabs).map(([k, n]) => `<button class="${toolTab === k ? "on" : ""}" data-go="#/herramientas/${k}">${n}</button>`).join("")}</div>
     <div id="tool"></div></div>`;
   ({ piano: toolPiano, partitura: toolScore, afinador: toolTuner, biblio: toolLib, refs: toolRefs })[toolTab]();
@@ -1175,7 +1242,7 @@ function renderStats() {
   const conf = M.topConfusions(S);
   let html = `<div class="screen"><div class="head"><h1 class="grow">Tu progreso</h1>${chips()}</div>
     <div class="stat-grid"><div class="stat"><b>🔥 ${M.liveStreak(S)}</b>racha (mejor: ${S.bestStreak})</div><div class="stat"><b>⚡ ${S.xp}</b>XP en total</div>
-      <div class="stat"><b>${days}</b>días practicados</div><div class="stat"><b>${ans ? Math.round(okc / ans * 100) : 0}%</b>de ${ans} respuestas</div></div>
+      <div class="stat"><b>${days}</b>días practicados</div><div class="stat"><b>${ans ? Math.round(okc / ans * 100) : 0}%</b>de ${ans} respuestas</div></div><div class="masonry">
     <div class="card"><b>Últimas dos semanas</b><div class="week" style="margin-top:10px">${week.map(w => `<div class="${w.today ? "today" : w.xp >= M.DAILY_GOAL ? "hit" : ""}" style="height:${Math.max(4, w.xp / mx * 100)}%" title="${w.k}: ${w.xp} XP"></div>`).join("")}</div>
       <div class="week" style="height:auto;margin-top:4px">${week.map(w => `<span style="flex:1;text-align:center;font-size:.7rem;color:var(--muted)">${w.dl}</span>`).join("")}</div></div>`;
   if (conf.length) {
@@ -1189,7 +1256,7 @@ function renderStats() {
     html += `<div class="card stack"><b>${M.CATS[c].name}</b>${rows.map(([k, s]) => `<div class="acc-row"><span>${esc(M.itemLabel(k))}</span><div class="bar ${s.ewma >= .8 ? "ok" : ""}"><i style="width:${Math.round(s.ewma * 100)}%"></i></div><span class="small muted">${s.ok}/${s.n}</span></div>`).join("")}</div>`;
   }
   if (!ans) html += `<div class="card mascot-row">${trino()}<div class="bubble">Cuando practiques, acá vas a ver qué te sale bien y qué te cuesta.</div></div>`;
-  html += `<p class="small muted center">La barra es tu dominio reciente: pesa más lo último que respondiste.</p></div>`;
+  html += `</div><p class="small muted center">La barra es tu dominio reciente: pesa más lo último que respondiste.</p></div>`;
   app.innerHTML = html;
   app.onclick = e => {
     const b = e.target.closest("[data-cmp]"); if (!b || location.hash !== "#/progreso") return;
@@ -1208,7 +1275,7 @@ function renderStats() {
 function renderSettings() {
   const st = S.settings;
   const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, n]) => `<button class="${String(st[key]) === String(v) ? "on" : ""}" data-v="${v}">${n}</button>`).join("")}</div>`;
-  app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Ajustes</h1></div>
+  app.innerHTML = `<div class="screen narrow"><div class="head"><h1 class="grow">Ajustes</h1></div>
     <div class="card stack"><b>Nombres de las notas</b>${seg("notation", [["lat", "Do Re Mi"], ["en", "C D E"]])}</div>
     <div class="card stack"><b>Sonido</b>${seg("timbre", Object.entries(A.TIMBRES).map(([k, n]) => [k, n.split(" (")[0]]))}
       <div class="row"><span class="small muted">Volumen</span><input type="range" min="0.1" max="1" step="0.05" value="${st.volume}" id="vol" class="grow"><button class="pl" data-play="ch:maj">▶ probar</button></div></div>

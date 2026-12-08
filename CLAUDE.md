@@ -8,6 +8,7 @@
 |---|---|
 | `engine.js` | `window.Musi` (`M`): RNG con semilla, teoría (`INTERVALS`, `CHORDS`, `SCALES`, `ROMAN`, `PROGRESSIONS`, `noteName` con armadura, `spellInterval`), voicings, eventos de audio, **generadores** (`M.gens`), `questionFor` (repaso), `detectPitch` (YIN), estado (`M.store`, `record`, `addXp`, `finishLesson`, `weakItems`, `topConfusions`). No toca DOM ni audio: lo cargan los tests. |
 | `staff.js` | `M.staff`: dibuja partituras en SVG sin fuentes musicales (`svg`, `layout`, `figure`). Devuelve texto, no toca el DOM: lo cargan los tests. |
+| `trino.js` | `M.trino(mood, cls, { note, still })`: la mascota en SVG (texto). `happy` balancea la corchea, `sing` abre el pico y le salen corcheas, `sad` cierra el ojo. Las animaciones son CSS en `index.html` (`.t-happy`, `.t-sing`). `node tools/make_icons.mjs` regenera desde acá `assets/img/trino.svg` y los PNG de la PWA. |
 | `audio.js` | `M.audio` (`A`): síntesis con Web Audio (`piano`, `suave`, `guitarra`), `A.play(eventos)`, `A.note`, `A.sfx`, y el micrófono (`A.mic.start/read/stop`). |
 | `content/curso.js` | `M.registerCourse({ units })`: unidades → lecciones con `intro` (HTML) y `ex` (lista de `{ gen, p, w }`). |
 | `index.html` | UI: router por hash (`#/`, `#/leccion/id`, `#/jugar`, `#/fin`, `#/practicar[/tipo]`, `#/herramientas[/tab]`, `#/progreso`, `#/ajustes`), sesión (`SES`), canto, gimnasio (`GYM`), herramientas, progreso y ajustes. |
@@ -76,6 +77,10 @@ Para ver la UI: `python -m http.server 4173` y abrir `http://127.0.0.1:4173/`. E
   - las confusiones se combinan con el máximo;
   - de cada partitura (`scores`) queda la de `at` más nuevo; las borradas quedan como `{ del: true, at }` para que no revivan.
   - Los ajustes, `dev` y `sync` son de cada dispositivo. **Si cambia el estado guardado, actualizá `migrate`, `merge` y sus tests.**
+
+## Diseño en compu
+
+Copiado de efecen. Arriba de 960 px la barra de abajo pasa a ser una columna a la izquierda (con el logo), y `body.has-nav` (lo pone `route`, menos en `#/jugar` y `#/fin`) ensancha la pantalla hasta 1180 px; `.screen.narrow` (lección, herramientas, ajustes, configuración del gimnasio) queda en 860 px, y los ejercicios en 780 px. Cada `.screen` es un container: el inicio pasa a dos columnas (`.home-grid`: el camino a la izquierda; meta, seguir, repaso y «Tu camino» a la derecha, fija) desde 900 px de pantalla, y `.gym-grid`, `.masonry` y `.stat-grid` se abren en columnas desde 700 px. En el celu `.home-grid`, `.home-side` y `.home-main` son `display: contents`, así que el orden es el de siempre.
 
 ## Decisiones
 
