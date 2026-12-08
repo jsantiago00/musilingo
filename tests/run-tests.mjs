@@ -10,7 +10,7 @@ const N = +process.argv[2] || 200;
 const sandbox = { console, Math, Date, Float32Array, Object, Array, String, Number, JSON, Set, Map };
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-for (const f of ["engine.js", "content/curso.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), sandbox, { filename: f });
+for (const f of ["engine.js", "staff.js", "content/curso.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), sandbox, { filename: f });
 const M = sandbox.Musi;
 
 let checks = 0, fails = 0;
@@ -63,6 +63,61 @@ for (const [k, p] of Object.entries(M.PROGRESSIONS)) ok(p.rn.every(x => M.ROMAN[
 for (let r = 0; r < 12; r++) for (const q of Object.keys(M.CHORDS)) {
   const v = M.voice(r, M.CHORDS[q].st, null);
   ok(v && sameSet(pcs(v), pcs(M.CHORDS[q].st.map(x => x + r))) && v.every(n => n >= 53 && n <= 72), `voicing de ${r}${q}`);
+}
+
+/* ---------- pentagrama: de lo dibujado a la altura ---------- */
+section("pentagrama");
+// armadura derivada del círculo de quintas: n sostenidos = tónica 7n, letras Fa Do Sol…; n bemoles = tónica 5n, letras Si Mi La…
+const NATS = [0, 2, 4, 5, 7, 9, 11];
+const sigOf = key => {
+  for (let n = 0; n <= 6; n++) if ((7 * n) % 12 === key) return Array.from({ length: 7 }, (_, l) => [...Array(n).keys()].some(k => (3 + 4 * k) % 7 === l) ? 1 : 0);
+  for (let n = 1; n <= 5; n++) if ((5 * n) % 12 === key) return Array.from({ length: 7 }, (_, l) => [...Array(n).keys()].some(k => (6 + 3 * k) % 7 === l) ? -1 : 0);
+};
+const midiAt = (step, a) => 12 * (Math.floor(step / 7) + 1) + NATS[((step % 7) + 7) % 7] + a;
+// lee la partitura como un músico: posición + alteración escrita (vale hasta la barra) + armadura
+function readBack(L, key) {
+  const sig = sigOf(M.pc(key)), out = [];
+  let state = {};
+  for (const s of L.systems) for (const el of s.items) {
+    if (el.type === "bar") { state = {}; continue; }
+    if (!el.sp) { out.push(null); continue; }
+    if (el.acc != null) state[el.sp.step] = el.acc;
+    out.push(midiAt(el.sp.step, el.sp.step in state ? state[el.sp.step] : sig[((el.sp.step % 7) + 7) % 7]));
+  }
+  return out;
+}
+ok(midiAt(30, 0) === 64 && midiAt(18, 0) === 43 && M.CLEFS.g.bottom === 30 && M.CLEFS.f.bottom === 18, "la 1ª línea es Mi4 en clave de sol y Sol2 en clave de fa");
+for (let key = 0; key < 12; key++) {
+  ok(JSON.stringify(M.keyAlts(key)) === JSON.stringify(sigOf(key)), `armadura de ${M.keyLabel(key)}`);
+  const sc = M.SCALES.major.st.map(x => 60 + key + x);
+  const sp = sc.map(m => M.spell(m, key));
+  ok(new Set(sp.map(x => x.step % 7)).size === 7 && sp.every(x => x.alt === M.keyAlts(key)[x.step % 7]), `${M.keyLabel(key)}: la escala usa las 7 letras y ninguna alteración fuera de la armadura`);
+  ok(M.staff.layout({ clef: "g", key, notes: sc.map(m => ({ m, d: 1 })) }).notes.every(n => n.acc == null), `${M.keyLabel(key)}: la escala se escribe sin alteraciones accidentales`);
+  for (let m = 36; m <= 88; m++) for (const flip of [false, true]) {
+    const s = M.spell(m, key, flip);
+    ok(M.stepMidi(s.step, s.alt) === m && Math.abs(s.alt) <= 2, `escritura de ${m} en ${M.keyLabel(key)}${flip ? " (enarmónica)" : ""}: ${M.stepName(s.step, s.alt, true)}`);
+    if (!flip && [0, 2, 4, 5, 7, 9, 11].includes(M.pc(m))) ok(s.alt === 0 || s.alt === M.keyAlts(key)[s.step % 7], `${m} natural en ${M.keyLabel(key)}: no se escribe como Mi♯ o Do♭`);
+  }
+}
+ok(M.spellName(66, 7) === "Fa♯" && M.spellName(70, 5) === "Si♭" && M.spellName(65, 7) === "Fa" && M.spellName(61, 0) === "Do♯" && M.spellName(61, 0) !== M.stepName(M.spell(61, 0, true).step, M.spell(61, 0, true).alt), "Fa♯ en Sol, Si♭ en Fa, Fa natural en Sol, Do♯/Re♭");
+// partituras al azar: lo que se lee del dibujo es lo que suena, los compases suman lo que tienen que sumar
+{
+  const r = M.rng(77), durs = [4, 2, 1, 0.5, 0.25, 3, 1.5, 0.75];
+  for (let s = 0; s < 400; s++) {
+    const clef = r.pick(["g", "f"]), key = r.int(0, 11), time = r.pick([null, "4/4", "3/4", "2/4", "6/8"]);
+    const base = clef === "g" ? 60 : 40;
+    const notes = Array.from({ length: r.int(1, 24) }, () => ({ m: r.next() < 0.12 ? null : base + r.int(-5, 24), d: r.pick(durs), e: r.next() < 0.15 }));
+    const sc = { clef, key, time, notes }, L = M.staff.layout(sc, { width: r.pick([200, 360, 600]), names: r.bool() });
+    const back = readBack(L, key);
+    ok(back.length === notes.length && back.every((m, i) => m === notes[i].m), `partitura ${s} (${clef}, ${M.keyLabel(key)}): se lee lo que suena`);
+    ok(L.notes.every(n => n.rest || n.y === L.systems[n.sys].top + (L.topStep - n.step) * 5), `partitura ${s}: cada nota a la altura de su posición`);
+    if (time) {
+      const meas = M.TIMES[time], tot = notes.reduce((a, n) => a + n.d, 0);
+      ok(L.systems.flatMap(x => x.items).filter(x => x.type === "bar").length === Math.floor(tot / meas + 1e-9), `partitura ${s}: una barra cada ${meas} negras`);
+    }
+    const svg = M.staff.svg(sc);
+    ok((svg.match(/class="nh/g) || []).length === notes.length && !svg.includes("NaN") && !svg.includes("undefined"), `partitura ${s}: el svg dibuja todas las notas`);
+  }
 }
 
 /* ---------- generadores: cada pregunta se recalcula desde lo que suena ---------- */
@@ -120,6 +175,49 @@ function verify(q, where) {
   }
   if (g === "hilo") { const n = notesAt(evs); ok((n[1] > n[0]) === (q.answer === "up") && n[0] !== n[1], `${where}: sube/baja`); }
   if (g === "same") { const n = notesAt(evs); ok((n[0] === n[1]) === (q.answer === "eq"), `${where}: igual/distinta`); }
+  if (g === "pen") {
+    const t = q.item.split(":")[1];
+    const spb = sc => 60 / (sc.bpm || 80);
+    if (t === "lee") {
+      const [m] = readBack(M.staff.layout(q.score), q.score.key), st = M.spell(m, q.score.key);
+      ok(q.score.notes.length === 1 && m === q.play[0].midi && q.play.length === 1, `${where}: la nota dibujada es la que suena`);
+      ok(q.answer === M.stepName(st.step, m - midiAt(st.step, 0)), `${where}: la respuesta es el nombre de lo dibujado (${q.answer})`);
+      ok(+q.item.split(":")[3] === st.step, `${where}: el ítem es la posición dibujada`);
+      ok(new Set(q.options.map(o => M.pc(q.optPlay[o.id][0].midi))).size === 7, `${where}: cada opción suena distinta`);
+    }
+    if (t === "int") {
+      // lo dibujado: dos notas; la distancia en letras es el número del intervalo y en semitonos, lo que suena
+      const L = M.staff.layout(q.score), back = readBack(L, 0), I = M.INT[q.answer];
+      ok(back.length === 2 && back[1] - back[0] === I.st && L.notes[1].step - L.notes[0].step === I.steps, `${where}: se ve una ${I.name} (${back})`);
+      ok(back.every((m, i) => m === q.play[i].midi) && q.play.length === 2, `${where}: suena lo escrito`);
+      ok(L.notes.every(n => n.step >= 28 && n.step <= 40), `${where}: dentro del Do4 al La5`);
+    }
+    if (t === "oir" || t === "rit") {
+      // lo que suena (alturas y duraciones entre ataques) coincide con una sola de las partituras: la respuesta
+      const heard = q.play.map(e => e.midi), gaps = q.play.slice(1).map((e, i) => +(e.t - q.play[i].t).toFixed(4));
+      const matches = q.options.filter(o => {
+        const back = readBack(M.staff.layout(o.score), o.score.key).filter(x => x != null);
+        const ds = o.score.notes.slice(0, -1).map(n => +(n.d * spb(o.score)).toFixed(4));
+        return back.length === heard.length && back.every((m, i) => m === heard[i]) && ds.every((d, i) => d === gaps[i]);
+      });
+      ok(matches.length === 1 && matches[0].id === q.answer, `${where}: lo que suena coincide solo con la opción correcta`);
+      if (t === "rit") ok(q.options.every(o => o.score.notes.reduce((a, n) => a + n.d, 0) === 4), `${where}: cada ritmo llena un compás de 4/4`);
+    }
+    if (t === "igual") {
+      const written = readBack(M.staff.layout(q.score), q.score.key), heard = q.play.map(e => e.midi);
+      const diff = written.map((m, i) => m !== heard[i] ? i : -1).filter(i => i >= 0);
+      ok(written.length === heard.length && (q.answer === "eq" ? diff.length === 0 : diff.length === 1 && diff[0] === +q.answer - 1), `${where}: lo que suena ${q.answer === "eq" ? "es lo escrito" : "cambia la nota " + q.answer}`);
+    }
+    if (t === "esc") {
+      const cad = q.context, tonicPc = Math.min(...cad.filter(e => e.t === 0).map(e => e.midi)) % 12;
+      ok(tonicPc === M.pc(q.key) && sameSet(pcs(cad.map(e => e.midi)), pcs(M.SCALES.major.st.map(x => x + tonicPc))), `${where}: la cadencia es de la tonalidad escrita`);
+      const tail = evs.filter(e => e.t > M.endOf(cad)).map(e => e.midi);
+      ok(tail.length === q.answer.length && tail.every((m, i) => m === q.answer[i]) && q.answer.every(m => q.pad.includes(m)), `${where}: la melodía que suena es la respuesta y se puede escribir con los botones`);
+      const L = M.staff.layout({ clef: q.clef, key: q.key, notes: q.answer.map(m => ({ m, d: 1 })) });
+      ok(readBack(L, q.key).every((m, i) => m === q.answer[i]) && L.notes.every(n => n.acc == null), `${where}: escrita en la armadura, sin alteraciones`);
+      ok(M.check(q, q.answer.slice()) && !M.check(q, q.answer.map((m, i) => i === 1 ? m + 1 : m)), `${where}: check del dictado`);
+    }
+  }
   if (g === "sing") ok(q.target >= ctx.voiceLo - 1 && q.target <= ctx.voiceHi + 1 && Number.isInteger(q.target), `${where}: la nota a cantar queda en el registro de voz (${q.target})`);
   if (q.item.startsWith("sing:int:")) { const I = M.INT[q.item.split(":")[2]]; ok(Math.abs(q.target - q.play[0].midi) === I.st, `${where}: el intervalo a cantar`); }
   if (q.item.startsWith("sing:deg:")) { const tonic = q.play[q.play.length - 1].midi; ok(q.target - tonic === M.degreeSt(+q.item.split(":")[2]), `${where}: el grado a cantar`); }
@@ -138,6 +236,11 @@ for (const u of M.course.units) {
       const good = k === "int" ? M.INT[a] && (!b || M.DIRS[b]) : k === "ch" || k === "cha" ? M.CHORDS[a] : k === "sc" ? M.SCALES[a]
         : k === "cad" ? true : k === "deg" ? +a >= 0 && +a <= 7 : k === "cd" ? M.ROMAN[a] : k === "pr" ? M.PROGRESSIONS[a] : k === "n" ? a.split(",").every(x => Number.isFinite(+x)) : false;
       ok(good, `lección ${l.id}: ejemplo «${m[1]}» válido`);
+    }
+    for (const m of l.intro.matchAll(/data-staff="([^"]+)"/g)) {
+      const sc = M.parseStaff(m[1]);
+      ok(sc.notes.length && sc.notes.every(n => (n.m == null || (n.m >= 21 && n.m <= 108)) && [4, 2, 1, 0.5, 0.25, 3, 1.5, 0.75].includes(n.d)) && (!sc.time || M.TIMES[sc.time]) && M.KEY_SIG[sc.key] != null,
+        `lección ${l.id}: pentagrama «${m[1]}» válido`);
     }
     const items = new Set();
     for (let s = 1; s <= N; s++) {
@@ -164,11 +267,13 @@ section("selección por dificultad");
 section("repaso");
 {
   const r = M.rng(5);
-  const keys = ["int:M3:asc", "int:m6:desc", "int:P4:harm", "deg:3", "deg:6", "ch:dim", "sc:dorian", "cd:vi", "pr:jazz", "mel:4", "hilo", "same:50"];
+  const keys = ["int:M3:asc", "int:m6:desc", "int:P4:harm", "deg:3", "deg:6", "ch:dim", "sc:dorian", "cd:vi", "pr:jazz", "mel:4", "hilo", "same:50",
+    "pen:lee:g:35", "pen:lee:f:20", "pen:int:M3", "pen:int:TT", "pen:int:m6", "pen:oir:4", "pen:rit", "pen:igual:4", "pen:esc:4"];
   for (const k of keys) for (let s = 0; s < 30; s++) {
     const q = M.questionFor(k, r, ctx, ["M3", "P5"]);
     ok(q && (k.startsWith("mel") || k === "hilo" || k.startsWith("same") || q.item === k), `questionFor(${k}) pide ese ítem`);
     if (q) { verify(q, `repaso ${k}`); if (q.kind === "choice" && !["hilo", "same"].includes(q.cat)) ok(q.options.length >= 3, `repaso ${k}: al menos 3 opciones`); }
+    ok(typeof M.itemLabel(k) === "string" && !M.itemLabel(k).includes("undefined"), `etiqueta de ${k}: ${M.itemLabel(k)}`);
   }
   ok(M.questionFor("sing:note", r, ctx) === null, "el canto no entra al repaso");
 }
@@ -260,6 +365,16 @@ section("sincronización (merge)");
   ok(!("sync" in M.store.exportable({ ...A, sync: { at: 1 } })), "el estado de sincronización no se sube");
   ok(M.store.migrate({ ...A, sync: { code: "x".repeat(32), at: 1 } }).sync === null, "la migración descarta el link secreto viejo");
   ok(/^[a-z2-7]{32}$/.test(M.newId(32)), "newId da 32 caracteres base32");
+  // partituras: gana la versión más nueva de cada una, y las borradas no reviven
+  {
+    const P = M.store.ensureDev(M.store.defaults(), "p"), Q = M.store.ensureDev(M.store.defaults(), "q");
+    P.scores = { a: { title: "A vieja", notes: [{ m: 60, d: 1 }], at: 1 }, b: { title: "B", notes: [], at: 5 }, c: { title: "C", notes: [], at: 2 } };
+    Q.scores = { a: { title: "A nueva", notes: [{ m: 62, d: 1 }], at: 3 }, b: { title: "B", del: true, notes: [], at: 6 }, d: { title: "D", notes: [], at: 1 } };
+    const PQ = M.store.merge(P, Q), QP = M.store.merge(Q, P);
+    ok(PQ.scores.a.title === "A nueva" && PQ.scores.b.del && PQ.scores.c && PQ.scores.d, "partituras: la más nueva, la borrada sigue borrada, y están todas");
+    ok(JSON.stringify(canon(PQ.scores)) === JSON.stringify(canon(QP.scores)) && JSON.stringify(canon(M.store.merge(PQ, P).scores)) === JSON.stringify(canon(PQ.scores)), "partituras: no importa el orden y es idempotente");
+    ok(JSON.stringify(M.store.migrate({ ...A, scores: [1] }).scores) === "{}" && "scores" in M.store.exportable(PQ), "migrate arregla scores inválido y las partituras se sincronizan");
+  }
 }
 
 /* ---------- archivos ---------- */
@@ -272,7 +387,7 @@ section("archivos de la PWA");
   const content = arr(sw.match(/const CONTENT = \[([^\]]*)\]/)[1]);
   for (const f of fs.readdirSync(path.join(ROOT, "content"))) ok(content.includes("content/" + f), `service worker: CONTENT incluye content/${f}`);
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  for (const f of ["engine.js", "audio.js", "sync.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
+  for (const f of ["engine.js", "staff.js", "audio.js", "sync.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
   for (const i of man.icons) ok(fs.existsSync(path.join(ROOT, i.src)), `manifest: existe ${i.src}`);
   // los ids de los ejercicios del gimnasio existen

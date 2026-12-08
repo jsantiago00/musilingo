@@ -2,10 +2,13 @@
    Unidades → lecciones. Cada lección tiene una teoría corta (intro, HTML) y una lista de ejercicios:
    { gen, p, w } = generador de engine.js, sus parámetros y su peso.
    En la teoría, <button class="pl" data-play="…"> suena al tocarlo (ver playSpec en index.html):
-     int:M3:asc · ch:maj · cha:maj (arpegiado) · sc:major · cad · deg:4 · cd:V · pr:pop · n:60,64,67 */
+     int:M3:asc · ch:maj · cha:maj (arpegiado) · sc:major · cad · deg:4 · cd:V · pr:pop · n:60,64,67
+   stf("clave;tonalidad;compás;notas[;n]") dibuja un pentagrama que suena al tocarlo (ver M.parseStaff):
+     notas "midi:duración" (en negras) o "r:duración" para un silencio; ";n" muestra el nombre de cada nota. */
 (function () {
   const M = window.Musi;
   const pl = (spec, label) => `<button class="pl" data-play="${spec}">▶ ${label}</button>`;
+  const stf = spec => `<button class="stx" data-staff="${spec}" aria-label="Escuchar el pentagrama"></button>`;
   const ASC = ["asc"];
 
   M.registerCourse({
@@ -23,6 +26,16 @@
             ex: [{ gen: "hilo", p: { min: 3, max: 7 } }]
           },
           {
+            id: "pe-1", staff: true, title: "Las líneas", n: 10,
+            intro: `<p>El <b>pentagrama</b> son cinco líneas. Funciona como un gráfico: el tiempo va de izquierda a derecha y, cuanto más arriba está una nota, <b>más aguda suena</b>.</p>
+<p>La <b>clave de sol</b> dice que la 2ª línea (contando desde abajo) es Sol: fijate que la espiral de la clave se enrosca justo ahí. Es la clave de la mano derecha del piano, de la guitarra, de la voz y de casi todos los instrumentos melódicos.</p>
+<p>Las notas sobre las <b>líneas</b>, de abajo hacia arriba, son <b>Mi, Sol, Si, Re, Fa</b>. Tocá el pentagrama para escucharlas:</p>
+${stf("g;0;;64:2,67:2,71:2,74:2,77:2;n")}
+<p><b>Truco:</b> de una línea a la siguiente se saltea una nota (Mi-<i>fa</i>-Sol-<i>la</i>-Si…). Aprendete «Mi Sol Si Re Fa» de memoria y, para una nota cualquiera, contá desde la línea más cercana.</p>
+<p>Para ubicarte, en la app tenés la herramienta <b>Pentagrama</b>: escribís notas con un piano y las ves dibujadas.</p>`,
+            ex: [{ gen: "readNote", p: { steps: [30, 32, 34, 36, 38] } }]
+          },
+          {
             id: "al-2", title: "Diferencias chicas", n: 10,
             intro: `<p>Ahora las notas van a estar cerca: uno o dos <b>semitonos</b>. El semitono es la distancia más chica del piano, de una tecla a la de al lado (contando las negras).</p>
 <p>${pl("n:60,61", "un semitono")} ${pl("n:60,62", "dos semitonos (un tono)")}</p>
@@ -35,6 +48,15 @@
 <p>${pl("n:60,60.5", "medio semitono (50 cents)")} ${pl("n:60,60.25", "25 cents")}</p>
 <p>Entrenar esta diferencia te ayuda a escuchar cuándo tu voz no está justo en la nota.</p>`,
             ex: [{ gen: "same", p: { cents: [50] }, w: 2 }, { gen: "same", p: { cents: [25] }, w: 1 }, { gen: "hilo", p: { min: 1, max: 1 }, w: 1 }]
+          },
+          {
+            id: "pe-2", staff: true, title: "Los espacios", n: 10,
+            intro: `<p>Entre las líneas hay cuatro <b>espacios</b>. De abajo hacia arriba: <b>Fa, La, Do, Mi</b>.</p>
+${stf("g;0;;65:2,69:2,72:2,76:2;n")}
+<p>Si alternás línea y espacio, avanzás de a una nota: es la escala. Del Mi de la 1ª línea al Fa de la 5ª:</p>
+${stf("g;0;;64:1,65:1,67:1,69:1,71:1,72:1,74:1,76:1,77:1;n")}
+<p><b>Truco:</b> mirá primero si la nota está <i>atravesada</i> por una línea o <i>entre</i> dos. Después contá.</p>`,
+            ex: [{ gen: "readNote", p: { steps: [31, 33, 35, 37] }, w: 2 }, { gen: "readNote", p: { steps: [30, 31, 32, 33, 34, 35, 36, 37, 38] }, w: 1 }]
           },
           {
             id: "al-4", title: "Cantá una nota", n: 6, sing: true,
@@ -62,11 +84,27 @@
             ex: [{ gen: "interval", p: { set: ["M3", "P5", "P8"], dir: ASC } }]
           },
           {
+            id: "pe-3", staff: true, title: "Líneas adicionales", n: 12,
+            intro: `<p>Cuando una nota no entra en el pentagrama, se le agregan <b>líneas adicionales</b> cortitas, solo para ella.</p>
+<p>La más importante es el <b>Do central</b> (Do4, el Do del medio del piano): va en la primera línea adicional de abajo. Justo encima está el Re, colgado del pentagrama.</p>
+${stf("g;0;;60:2,62:2,64:2;n")}
+<p>Para arriba pasa lo mismo: arriba del Fa de la 5ª línea viene Sol (colgado encima) y La (en la primera línea adicional).</p>
+${stf("g;0;;77:2,79:2,81:2;n")}`,
+            ex: [{ gen: "readNote", p: { steps: [28, 29, 39, 40] }, w: 2 }, { gen: "readNote", p: { steps: [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40] }, w: 1 }]
+          },
+          {
             id: "i1-2", title: "Sumamos 2ª mayor y 4ª", n: 10,
             intro: `<p>${pl("int:M2:asc", "2ª mayor (2 st)")} Un paso de escala, como «<i>que los cum</i>-plas feliz».</p>
 <p>${pl("int:P4:asc", "4ª justa (5 st)")} Decidida, como un llamado: la marcha nupcial («aquí viene la novia») o la Marsellesa.</p>
 <p>Ojo con confundir la 4ª con la 5ª: la 4ª «pide» seguir, la 5ª suena más completa. Comparalas: ${pl("int:P4:asc", "4ª")} ${pl("int:P5:asc", "5ª")}</p>`,
             ex: [{ gen: "interval", p: { set: ["M2", "M3", "P4", "P5", "P8"], dir: ASC } }]
+          },
+          {
+            id: "pe-4", staff: true, title: "Se ve como suena", n: 8,
+            intro: `<p>No hace falta nombrar cada nota para seguir una partitura: la melodía <b>se dibuja</b>. Si sube, las notas suben; si salta, se ve el salto; si se repite, queda a la misma altura.</p>
+${stf("g;0;;60:1,62:1,64:1,65:1,67:2;n")} ${stf("g;0;;67:1,64:1,60:2;n")}
+<p>Vas a escuchar una melodía y elegir cuál de las partituras sonó. Arrancan todas en la misma nota: mirá el <b>dibujo</b> (dónde sube, dónde baja, dónde salta).</p>`,
+            ex: [{ gen: "seeHear", p: { len: 3, degs: [0, 1, 2, 3, 4], maxLeap: 2 }, w: 2 }, { gen: "seeHear", p: { len: 4, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 }, w: 1 }]
           },
           {
             id: "i1-3", title: "Mayores y menores", n: 10,
@@ -81,6 +119,18 @@
             intro: `<p>Mezclamos todo lo que viste. Si dudás, tocá <b>Repetir</b> todas las veces que quieras: no resta.</p>
 <p>Cuando te equivocás, la app te deja escuchar <b>lo que elegiste</b> al lado de <b>lo correcto</b>. Usalo: es la forma más rápida de aprender la diferencia.</p>`,
             ex: [{ gen: "interval", p: { set: ["m2", "M2", "m3", "M3", "P4", "P5", "P8"], dir: ASC } }]
+          },
+          {
+            id: "pe-int", staff: true, title: "Intervalos en el pentagrama", n: 10,
+            intro: `<p>En el pentagrama, el <b>número</b> del intervalo se cuenta con las notas, incluyendo las dos puntas: de Do a Mi hay tres (Do, Re, Mi), así que es una 3ª.</p>
+<p>Y se ve en el dibujo. <b>2ª</b>: pegadas, una en línea y la otra en el espacio de al lado.</p>
+${stf("g;0;;60:2,62:2;n")}
+<p><b>3ª</b>: de una línea a la siguiente (o de espacio a espacio).</p>
+${stf("g;0;;60:2,64:2;n")}
+<p><b>5ª</b>: salteando una línea. <b>Octava</b>: la misma nota, siete posiciones más arriba.</p>
+${stf("g;0;;60:2,67:2,60:2,72:2;n")}
+<p>La <b>calidad</b> (mayor, menor, justa) no se ve tan fácil: depende de los semitonos y de las alteraciones. Para eso está el oído: mirá el número, escuchá el color y combiná las dos cosas.</p>`,
+            ex: [{ gen: "readInterval", p: { set: ["M2", "M3", "P4", "P5", "P8"] } }]
           }
         ]
       },
@@ -108,6 +158,16 @@
             intro: `<p>${pl("int:TT:asc", "Tritono (6 st)")} Tres tonos: justo la mitad de la octava. Inestable y «diabólico» (en la Edad Media le decían <i>diabolus in musica</i>). Es el comienzo de <i>Los Simpson</i> y de <i>María</i> (West Side Story).</p>
 <p>Queda entre la 4ª y la 5ª: ${pl("int:P4:asc", "4ª")} ${pl("int:TT:asc", "tritono")} ${pl("int:P5:asc", "5ª")}</p>`,
             ex: [{ gen: "interval", p: { set: ["P4", "TT", "P5"], dir: ASC } }]
+          },
+          {
+            id: "pe-6", staff: true, title: "Cuánto dura cada nota", n: 8,
+            intro: `<p>La forma de la nota (la <b>figura</b>) dice cuánto dura, contando en <b>pulsos</b> (tiempos):</p>
+<p><b>Redonda</b>: 4 tiempos, hueca y sin plica. <b>Blanca</b>: 2 tiempos, hueca con plica. <b>Negra</b>: 1 tiempo, rellena.</p>
+${stf("g;0;4/4;67:4,67:2,67:2,67:1,67:1,67:1,67:1")}
+<p>El <b>4/4</b> del principio es el compás: 4 negras por compás. Las barras verticales separan los compases.</p>
+<p>El <b>puntillo</b> (un puntito al lado) le suma la mitad: la blanca con puntillo dura 3 tiempos. ${stf("g;0;4/4;67:3,67:1,67:1,67:3")}</p>
+<p><b>Truco:</b> marcá el pulso con el pie y contá «1, 2, 3, 4» mientras escuchás.</p>`,
+            ex: [{ gen: "seeHear", p: { mode: "rhythm", level: "basic" } }]
           },
           {
             id: "i2-4", title: "Todos para arriba", n: 14,
@@ -159,10 +219,27 @@
             ex: [{ gen: "degree", p: { set: [0, 1, 2, 3, 4] } }]
           },
           {
+            id: "pe-5", staff: true, title: "Leé antes de escuchar", n: 8,
+            intro: `<p>Este es el ejercicio clave para leer: <b>mirá la partitura e imaginá cómo suena</b> antes de escucharla. Si podés, cantala por lo bajo.</p>
+<p>Después tocá ▶. A veces suena tal cual está escrita y a veces cambia una nota: tenés que decir cuál.</p>
+<p><b>Método:</b> la primera nota siempre es la escrita. Desde ahí, seguí con el dedo: ¿la que suena sube o baja como la que ves?</p>`,
+            ex: [{ gen: "readMatch", p: { len: 3, degs: [0, 1, 2, 3, 4], maxLeap: 2 }, w: 1 }, { gen: "readMatch", p: { len: 4, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 }, w: 2 }]
+          },
+          {
             id: "g-3", title: "La escala completa", n: 14,
             intro: `<p>${pl("deg:5", "La: melancólica, tira hacia Sol")} ${pl("deg:6", "Si: la sensible, pide subir a Do")}</p>
 <p>El Si está a un semitono del Do de arriba: por eso «empuja» tanto. ${pl("n:71,72", "Si → Do")}</p>`,
             ex: [{ gen: "degree", p: { set: [0, 1, 2, 3, 4, 5, 6, 7] } }]
+          },
+          {
+            id: "pe-9", staff: true, title: "La armadura", n: 10,
+            intro: `<p>Los ♯ y ♭ que aparecen al lado de la clave son la <b>armadura</b>. Valen para <b>todas</b> las notas con ese nombre, en cualquier octava y durante toda la obra. Dicen en qué tonalidad está la música.</p>
+<p>En <b>Sol mayor</b> hay un ♯ en la línea de Fa: todos los Fa son Fa♯.</p>
+${stf("g;7;;67:1,69:1,71:1,72:1,74:1,76:1,78:1,79:1;n")}
+<p>En <b>Fa mayor</b> hay un ♭ en la línea de Si: todos los Si son Si♭.</p>
+${stf("g;5;;65:1,67:1,69:1,70:1,72:1,74:1,76:1,77:1;n")}
+<p>Si aparece una alteración suelta junto a una nota (un <b>accidente</b>), vale solo hasta la barra de compás. El <b>becuadro</b> ♮ la anula y devuelve la nota natural.</p>`,
+            ex: [{ gen: "readNote", p: { keys: [7, 5], steps: [31, 34, 35, 38, 30, 32, 33, 36, 37] }, w: 2 }, { gen: "readNote", p: { keys: [2, 10], steps: [30, 31, 32, 33, 34, 35, 36, 37, 38] }, w: 1 }]
           },
           {
             id: "g-4", title: "Cantá los grados", n: 6, sing: true,
@@ -190,6 +267,15 @@
 <p>${pl("ch:aug", "Aumentado")} Dos 3ª mayores: flotante, como un sueño.</p>
 <p>Si te cuesta, empezá con los arpegios: ${pl("cha:dim", "dim arpegiado")} ${pl("cha:aug", "aum arpegiado")}</p>`,
             ex: [{ gen: "chord", p: { set: ["maj", "min", "dim", "aug"], arp: true }, w: 1 }, { gen: "chord", p: { set: ["maj", "min", "dim", "aug"] }, w: 2 }]
+          },
+          {
+            id: "pe-7", staff: true, title: "Corcheas y silencios", n: 8,
+            intro: `<p>La <b>corchea</b> dura medio tiempo: es una negra con banderita. Dos corcheas entran en un tiempo (en las partituras suelen ir unidas por una barra; acá las dibujamos sueltas). La <b>semicorchea</b> (dos banderitas) dura un cuarto.</p>
+${stf("g;0;4/4;69:1,69:0.5,69:0.5,69:1,69:0.5,69:0.5")}
+<p>La negra con puntillo dura un tiempo y medio, y casi siempre va seguida de una corchea: ${stf("g;0;4/4;69:1.5,69:0.5,69:1.5,69:0.5")}</p>
+<p>Los <b>silencios</b> también tienen figura: cada nota tiene el suyo, que dura lo mismo.</p>
+${stf("g;0;4/4;69:1,r:1,69:1,r:1,69:2,r:2")}`,
+            ex: [{ gen: "seeHear", p: { mode: "rhythm", level: "eighths" } }]
           },
           {
             id: "a-3", title: "Suspendidos", n: 10,
@@ -271,6 +357,15 @@
             ex: [{ gen: "chordDeg", p: { set: ["I", "ii", "IV", "V", "vi"] } }]
           },
           {
+            id: "pe-10", staff: true, title: "Clave de fa", n: 12,
+            intro: `<p>La <b>clave de fa</b> se usa para los sonidos graves: la mano izquierda del piano, el bajo, el chelo. Marca el Fa de la 4ª línea: los dos puntitos lo rodean.</p>
+<p>Líneas, de abajo hacia arriba: <b>Sol, Si, Re, Fa, La</b>. ${stf("f;0;;43:2,47:2,50:2,53:2,57:2;n")}</p>
+<p>Espacios: <b>La, Do, Mi, Sol</b>. ${stf("f;0;;45:2,48:2,52:2,55:2;n")}</p>
+<p>El <b>Do central</b> queda en la primera línea adicional de arriba: es el mismo Do que en clave de sol estaba abajo. Las dos claves se tocan en ese Do.</p>
+${stf("f;0;;57:2,59:2,60:2;n")}`,
+            ex: [{ gen: "readNote", p: { clef: "f", steps: [18, 20, 22, 24, 26] }, w: 1 }, { gen: "readNote", p: { clef: "f", steps: [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28] }, w: 2 }]
+          },
+          {
             id: "h-3", title: "Progresiones famosas", n: 8,
             intro: `<p>Algunas secuencias de acordes se repiten en miles de canciones. Si las reconocés, sacás temas enteros en un minuto.</p>
 <p>${pl("pr:pop", "I–V–vi–IV")} ${pl("pr:doowop", "I–vi–IV–V")} ${pl("pr:rock", "I–IV–V–I")} ${pl("pr:jazz", "ii–V–I")}</p>
@@ -302,6 +397,13 @@
             intro: `<p>Ahora la melodía puede saltar. Los saltos más comunes son entre notas del acorde: Do, Mi y Sol.</p>
 <p>${pl("n:60,64,67,64", "Do-Mi-Sol-Mi")}</p>`,
             ex: [{ gen: "melody", p: { len: 4, degs: [0, 1, 2, 3, 4], maxLeap: 4 } }]
+          },
+          {
+            id: "pe-8", staff: true, title: "Escribí lo que escuchás", n: 6,
+            intro: `<p>Ahora al revés: suena la tonalidad y una melodía, y vos la <b>escribís</b> en el pentagrama tocando las notas. Cada botón suena, así podés probar.</p>
+<p>Es lo mismo que el dictado del do móvil, pero viendo las notas en el pentagrama: cuando una nota sube, la ves subir.</p>
+<p><b>Método:</b> 1) cantala por dentro, 2) fijate si cada nota sube o baja y cuánto, 3) buscá la nota con los botones.</p>`,
+            ex: [{ gen: "writeMelody", p: { len: 3, degs: [0, 1, 2, 3, 4], maxLeap: 1 }, w: 1 }, { gen: "writeMelody", p: { len: 4, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 }, w: 2 }]
           },
           {
             id: "d-3", title: "Toda la escala", n: 8,

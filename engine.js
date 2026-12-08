@@ -66,6 +66,67 @@
     }
     return best ? [best.lo, best.hi] : [M.noteName(rootMidi), M.noteName(rootMidi + st)];
   };
+  /* ================= Escritura en el pentagrama =================
+     Una nota escrita es { step, alt }: step es la posición diatónica (octava * 7 + letra; Do4 = 28, Mi4 = 30)
+     y alt la alteración real (-2..2). La tonalidad es el pc de la tónica mayor. */
+  M.KEY_SIG = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 5: -1, 10: -2, 3: -3, 8: -4, 1: -5 }; // + sostenidos, − bemoles
+  M.SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6]; // Fa Do Sol Re La Mi Si
+  M.FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3]; // Si Mi La Re Sol Do Fa
+  M.keyAlts = key => {
+    const n = M.KEY_SIG[M.pc(key)], alts = [0, 0, 0, 0, 0, 0, 0];
+    (n > 0 ? M.SHARP_ORDER : M.FLAT_ORDER).slice(0, Math.abs(n)).forEach(l => { alts[l] = n > 0 ? 1 : -1; });
+    return alts;
+  };
+  M.stepMidi = (step, alt = 0) => 12 * (Math.floor(step / 7) + 1) + NAT[((step % 7) + 7) % 7] + alt;
+  // Cómo se escribe una nota en una tonalidad: las de la escala con sus letras; las demás, como natural si se puede,
+  // y si no alterando la nota de la escala hacia arriba (tonalidades con ♯ y Do) o hacia abajo (con ♭).
+  // flip pide la otra escritura (Do♯ ↔ Re♭).
+  M.spell = function (midi, key = 0, flip) {
+    const alts = M.keyAlts(key), p = M.pc(midi), dir = M.KEY_SIG[M.pc(key)] >= 0 ? 1 : -1;
+    let l = alts.findIndex((a, i) => (NAT[i] + a + 12) % 12 === p);
+    if (l < 0) l = NAT.indexOf(p); // una natural que la armadura altera: Fa en Sol mayor se escribe Fa♮, no Mi♯
+    if (l < 0) for (const d of [dir, -dir]) { l = [0, 1, 2, 3, 4, 5, 6].findIndex(i => (NAT[i] + alts[i] + d + 24) % 12 === p && Math.abs(norm(p - NAT[i])) <= 1); if (l >= 0) break; }
+    if (l < 0) l = [0, 1, 2, 3, 4, 5, 6].findIndex(i => Math.abs(norm(p - NAT[i])) <= 1);
+    if (flip && norm(p - NAT[l]) !== 0) { const o = [0, 1, 2, 3, 4, 5, 6].find(i => i !== l && Math.abs(norm(p - NAT[i])) === 1); if (o != null) l = o; }
+    const alt = norm(p - NAT[l]);
+    return { step: (Math.floor((Math.round(midi) - alt) / 12) - 1) * 7 + l, alt };
+  };
+  M.stepName = (step, alt = 0, withOct) => LETTERS[M.notation === "en" ? "en" : "lat"][((step % 7) + 7) % 7] + ACC[alt] + (withOct ? Math.floor(step / 7) : "");
+  M.spellName = (midi, key, withOct) => { const s = M.spell(midi, key); return M.stepName(s.step, s.alt, withOct); };
+  M.KEY_LIST = [0, 7, 2, 9, 4, 11, 6, 5, 10, 3, 8, 1]; // Do, Sol, Re… y Fa, Si♭, Mi♭…
+  M.keyLabel = key => { const s = M.spell(key, key); return M.stepName(s.step, s.alt) + " mayor"; };
+  M.CLEFS = { g: { name: "clave de sol", bottom: 30 }, f: { name: "clave de fa", bottom: 18 } }; // step de la 1ª línea: Mi4 y Sol2
+  M.TIMES = { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3 }; // negras por compás
+  M.DURS = [
+    { d: 4, name: "Redonda" }, { d: 2, name: "Blanca" }, { d: 1, name: "Negra" }, { d: 0.5, name: "Corchea" }, { d: 0.25, name: "Semicorchea" }
+  ];
+  M.durName = d => { for (const x of M.DURS) { if (Math.abs(d - x.d) < 1e-6) return x.name.toLowerCase(); if (Math.abs(d - x.d * 1.5) < 1e-6) return x.name.toLowerCase() + " con puntillo"; } return d + " tiempos"; };
+  // Dónde está una nota en el pentagrama, en palabras
+  M.staffPlace = function (clef, step) {
+    const o = step - M.CLEFS[clef].bottom;
+    if (o >= 0 && o <= 8) return o % 2 === 0 ? `en la ${o / 2 + 1}ª línea (contando desde abajo)` : `en el ${(o + 1) / 2}º espacio (contando desde abajo)`;
+    if (o === -1) return "justo debajo del pentagrama";
+    if (o === 9) return "justo arriba del pentagrama";
+    if (o < 0) { const k = Math.ceil(-o / 2); return o % 2 === 0 ? `en la ${k}ª línea adicional de abajo` : `debajo de la ${k - 1}ª línea adicional`; }
+    const k = Math.ceil((o - 8) / 2);
+    return o % 2 === 0 ? `en la ${k}ª línea adicional de arriba` : `arriba de la ${k - 1}ª línea adicional`;
+  };
+  // Eventos de audio de una partitura { notes: [{ m (midi o null = silencio), d (en negras) }] }. Cada evento lleva i (la nota).
+  M.scoreEvents = function (score, bpm) {
+    const spb = 60 / (bpm || score.bpm || 80), out = [];
+    let t = 0;
+    score.notes.forEach((n, i) => { if (n.m != null) out.push({ t, midi: n.m, dur: Math.max(0.12, n.d * spb * 0.94), vel: 0.8, i }); t += n.d * spb; });
+    return out;
+  };
+  // Ejemplos de pentagrama en la teoría: "clave;tonalidad;compás;notas[;n]" con notas "midi:duración" o "r:duración".
+  M.parseStaff = function (spec) {
+    const [clef, key, time, notes, flags] = spec.split(";");
+    return {
+      clef: clef === "f" ? "f" : "g", key: +key || 0, time: time || null, names: (flags || "").includes("n"),
+      notes: notes.split(",").map(x => { const [m, d] = x.split(":"); return { m: m === "r" ? null : +m, d: d ? +d : 1 }; })
+    };
+  };
+
   M.freq = m => 440 * Math.pow(2, (m - 69) / 12);
   M.midiOf = f => 69 + 12 * Math.log2(f / 440);
 
@@ -90,6 +151,7 @@
   // cuántas letras abarca cada intervalo (el tritono se escribe como 4ª aumentada)
   const STEPS = { P1: 0, m2: 1, M2: 1, m3: 2, M3: 2, P4: 3, TT: 3, P5: 4, m6: 5, M6: 5, m7: 6, M7: 6, P8: 7 };
   for (const i of M.INTERVALS) i.steps = STEPS[i.id];
+  M.intWithArt = I => (I.id === "TT" ? "un tritono" : "una " + I.name.toLowerCase()); // «una 3ª mayor», «un tritono»
   M.DIRS = { asc: "ascendente", desc: "descendente", harm: "armónico" };
 
   /* ================= Acordes ================= */
@@ -252,7 +314,7 @@
       prompt: dir === "harm" ? "¿Qué intervalo suena (las dos notas a la vez)?" : `¿Qué intervalo ${dir === "desc" ? "descendente" : "ascendente"} escuchás?`,
       play: optPlay[id], answer: id, optPlay,
       options: set.map(o => ({ id: o, label: M.INT[o].name, sub: `${M.INT[o].st} semitono${M.INT[o].st > 1 ? "s" : ""}` })),
-      explain: `Era una ${I.name} (${I.st} semitono${I.st > 1 ? "s" : ""}): ${(dir === "desc" ? M.spellInterval(root, I.st, I.steps).reverse() : M.spellInterval(root, I.st, I.steps)).join(" → ")}.` + (ref && dir !== "harm" ? ` Para acordarte: ${ref}.` : "")
+      explain: `Era ${M.intWithArt(I)} (${I.st} semitono${I.st > 1 ? "s" : ""}): ${(dir === "desc" ? M.spellInterval(root, I.st, I.steps).reverse() : M.spellInterval(root, I.st, I.steps)).join(" → ")}.` + (ref && dir !== "harm" ? ` Para acordarte: ${ref}.` : "")
     };
   };
 
@@ -339,9 +401,8 @@
   };
 
   // Dictado melódico: arranca en un grado conocido y se mueve por la escala mayor.
-  M.gens.melody = function (r, p, ctx) {
-    const degs = p.degs || [0, 1, 2, 3, 4], len = p.len || 3, maxLeap = p.maxLeap || 1;
-    const tonic = M.keyRoot(r, ctx.lo, ctx.hi);
+  // grados de una melodía: arranca en Do, Mi o Sol y se mueve como mucho maxLeap grados por vez
+  function melDegrees(r, degs, len, maxLeap) {
     let mel;
     for (let tries = 0; tries < 50; tries++) {
       mel = [r.pick(degs.filter(d => d === 0 || d === 2 || d === 4).length ? degs.filter(d => d === 0 || d === 2 || d === 4) : degs)];
@@ -351,6 +412,12 @@
       }
       if (new Set(mel).size >= Math.min(len, 2)) break;
     }
+    return mel;
+  }
+  M.gens.melody = function (r, p, ctx) {
+    const degs = p.degs || [0, 1, 2, 3, 4], len = p.len || 3, maxLeap = p.maxLeap || 1;
+    const tonic = M.keyRoot(r, ctx.lo, ctx.hi);
+    const mel = melDegrees(r, degs, len, maxLeap);
     const cad = M.cadence(tonic % 12), t0 = M.endOf(cad) + 0.6;
     const notes = M.seq(mel.map(d => tonic + M.degreeSt(d)), 0.7, 0.75);
     return {
@@ -378,7 +445,7 @@
       kind: "sing", cat: "sing", item: `sing:int:${id}`,
       prompt: `Escuchá la nota y cantá una <b>${I.name}</b> ${down ? "más abajo" : "más arriba"}.`,
       play: [ev(0, root, 1.4)], target, answer: target, label: M.noteName(target, 1),
-      explain: `De ${M.noteName(root, 1)}, una ${I.name} ${down ? "abajo" : "arriba"} es ${M.noteName(target, 1)}.` + (I.asc && !down ? ` Pensá en ${I.asc}.` : "")
+      explain: `De ${M.noteName(root, 1)}, ${M.intWithArt(I)} ${down ? "abajo" : "arriba"} es ${M.noteName(target, 1)}.` + (I.asc && !down ? ` Pensá en ${I.asc}.` : "")
     };
   };
   M.gens.singDegree = function (r, p, ctx) {
@@ -394,6 +461,147 @@
     };
   };
 
+  /* ---------- Pentagrama: leer y escribir ---------- */
+  // tónica para escribir en clave de sol: entre La♭3 y Sol4, así la melodía queda en el pentagrama
+  const writeTonic = key => 60 + M.pc(key) - (M.pc(key) > 7 ? 12 : 0);
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const melScore = (mel, tonic, key, bpm = 84) => ({ clef: "g", key, bpm, notes: mel.map(d => ({ m: tonic + M.degreeSt(d), d: 1 })) });
+  const melNames = (mel, tonic, key) => mel.map(d => M.spellName(tonic + M.degreeSt(d), key)).join(" – ");
+  M.writeTonic = writeTonic;
+
+  // Leer una nota: se ve en el pentagrama y hay que nombrarla. Suena al contestar.
+  M.gens.readNote = function (r, p, ctx) {
+    const clef = p.clef === "f" ? "f" : "g", key = r.pick(p.keys || [0]), bottom = M.CLEFS[clef].bottom;
+    const steps = p.steps || range(bottom, bottom + 8);
+    const step = p.force ?? pickItem(r, steps, ctx, s => `pen:lee:${clef}:${s}`);
+    const alts = M.keyAlts(key), l = ((step % 7) + 7) % 7, midi = M.stepMidi(step, alts[l]);
+    const name = i => M.stepName(i, alts[i]);
+    const near = i => { let s = step - l + i; if (s - step > 3) s -= 7; if (step - s > 3) s += 7; return s; };
+    const optPlay = Object.fromEntries(range(0, 6).map(i => [name(i), [ev(0, M.stepMidi(near(i), alts[i]), 1.3)]]));
+    return {
+      kind: "choice", cat: "pen", item: `pen:lee:${clef}:${step}`, noAuto: true, playAfter: true,
+      prompt: `¿Qué nota es?${clef === "f" ? " (clave de fa)" : ""}${alts.some(a => a) ? " Ojo con la armadura." : ""}`,
+      score: { clef, key, notes: [{ m: midi, d: 4 }] }, zoom: 2.4,
+      play: optPlay[name(l)], answer: name(l), optPlay,
+      options: range(0, 6).map(i => ({ id: name(i), label: name(i) })),
+      explain: `Es ${M.stepName(step, alts[l], true)}: está ${M.staffPlace(clef, step)}.` +
+        (alts[l] ? ` La armadura tiene ${alts[l] > 0 ? "♯" : "♭"} en ${M.stepName(l)}: por eso es ${name(l)}.` : "")
+    };
+  };
+
+  // Leer un intervalo: dos notas escritas (en Do, clave de sol). El número sale de contar letras; la calidad, de escucharlo.
+  M.gens.readInterval = function (r, p, ctx) {
+    const set = p.set, id = p.force || pickItem(r, set, ctx, k => `pen:int:${k}`);
+    const I = M.INT[id];
+    let root, top, flip, rootStep;
+    for (let g = 0; g < 200; g++) {
+      rootStep = r.int(28, 40 - I.steps); // de Do4 hacia arriba, sin pasarse del La5
+      root = M.stepMidi(rootStep, 0); top = root + I.st;
+      const want = rootStep + I.steps, a = top - M.stepMidi(want, 0);
+      if (Math.abs(a) > 1) continue; // nada de dobles alteraciones ni Mi♯
+      const s0 = M.spell(top, 0), s1 = M.spell(top, 0, true);
+      if (s0.step === want) { flip = false; break; }
+      if (s1.step === want) { flip = true; break; }
+    }
+    const optPlay = Object.fromEntries(set.map(o => [o, intervalEvents(root, M.INT[o].st, "asc")]));
+    const [lo, hi] = [M.spell(root, 0), M.spell(top, 0, flip)].map(s => M.stepName(s.step, s.alt));
+    const shape = I.steps % 2 === 0 ? "las dos en líneas o las dos en espacios" : "una en línea y la otra en espacio";
+    return {
+      kind: "choice", cat: "pen", item: `pen:int:${id}`,
+      prompt: "¿Qué intervalo está escrito? Escuchalo y contá las notas.",
+      score: { clef: "g", key: 0, notes: [{ m: root, d: 2 }, { m: top, d: 2, e: flip }] }, zoom: 2,
+      play: optPlay[id], answer: id, optPlay,
+      options: set.map(o => ({ id: o, label: M.INT[o].name })),
+      explain: `Es ${M.intWithArt(I)}: de ${lo} a ${hi} hay ${I.steps + 1} notas contando las dos (${shape}) y ${I.st} semitono${I.st > 1 ? "s" : ""}.`
+    };
+  };
+
+  M.RHYTHMS = {
+    basic: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2], [1, 2, 1], [2, 2], [4], [3, 1], [1, 3]],
+    eighths: [[0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 1, 1], [1, 1, 0.5, 0.5, 1], [1, 1, 1, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5, 2],
+      [2, 0.5, 0.5, 1], [1.5, 0.5, 1, 1], [1, 1, 1.5, 0.5], [1.5, 0.5, 2], [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1], [1, 2, 0.5, 0.5]]
+  };
+  // ¿Cuál sonó? Varias melodías (o ritmos) escritas: hay que reconocer en el pentagrama la que suena.
+  M.gens.seeHear = function (r, p, ctx) {
+    const n = p.opts || 3, ids = ["a", "b", "c", "d"].slice(0, n);
+    let scores, labels, item;
+    if (p.mode === "rhythm") {
+      const pats = p.level === "eighths" ? [...M.RHYTHMS.basic, ...M.RHYTHMS.eighths] : M.RHYTHMS.basic;
+      // la que suena sale de las nuevas si hay corcheas, así no es siempre fácil
+      const first = p.level === "eighths" && r.next() < 0.7 ? r.pick(M.RHYTHMS.eighths) : r.pick(pats);
+      const chosen = [first, ...r.sample(pats.filter(x => x !== first), n - 1)];
+      const m = r.pick([67, 69, 71, 72]);
+      scores = chosen.map(pt => ({ clef: "g", key: 0, time: "4/4", bpm: 80, notes: pt.map(d => ({ m, d })) }));
+      labels = chosen.map(pt => pt.map(M.durName).join(" · "));
+      item = "pen:rit";
+    } else {
+      const key = r.pick(p.keys || [0]), tonic = writeTonic(key);
+      const degs = p.degs || [0, 1, 2, 3, 4], len = p.len || 3;
+      const base = melDegrees(r, degs, len, p.maxLeap || 2), mels = [base];
+      for (let g = 0; mels.length < n && g < 400; g++) {
+        const v = base.slice(), k = r.int(1, len - 1);
+        const c = degs.filter(d => d !== base[k] && (g > 200 || Math.abs(d - base[k]) <= 2));
+        if (!c.length) continue;
+        v[k] = r.pick(c);
+        if (!mels.some(x => x.join() === v.join())) mels.push(v);
+      }
+      scores = mels.map(mel => melScore(mel, tonic, key, 90));
+      labels = mels.map(mel => melNames(mel, tonic, key));
+      item = `pen:oir:${len}`;
+    }
+    const idx = r.shuffle(range(0, scores.length - 1));
+    const options = idx.map((k, j) => ({ id: ids[j], label: labels[k], score: scores[k], hideLabel: true }));
+    const answer = ids[idx.indexOf(0)];
+    const optPlay = Object.fromEntries(options.map(o => [o.id, M.scoreEvents(o.score)]));
+    return {
+      kind: "choice", cat: "pen", item, noConf: true, prompt: p.mode === "rhythm" ? "Escuchá el ritmo. ¿Cuál de estos sonó?" : "Escuchá la melodía. ¿Cuál de estas sonó?",
+      play: optPlay[answer], answer, optPlay, options,
+      explain: `Sonó ${p.mode === "rhythm" ? "el ritmo" : "la melodía"} ${options.find(o => o.id === answer).label}.` +
+        (p.mode === "rhythm" ? " La blanca dura dos negras, la redonda cuatro, la corchea media, y el puntillo suma la mitad." : " Fijate si cada nota sube o baja, y cuánto: en el pentagrama se ve igual que como suena.")
+    };
+  };
+
+  // ¿Suena lo escrito? Se lee una melodía y suena igual o con una nota cambiada.
+  M.gens.readMatch = function (r, p, ctx) {
+    const key = r.pick(p.keys || [0]), tonic = writeTonic(key);
+    const degs = p.degs || [0, 1, 2, 3, 4], len = p.len || 4;
+    const base = melDegrees(r, degs, len, p.maxLeap || 2);
+    const variant = k => {
+      const c = degs.filter(d => d !== base[k] && Math.abs(d - base[k]) <= 2), v = base.slice();
+      v[k] = r.pick(c.length ? c : degs.filter(d => d !== base[k]));
+      return v;
+    };
+    const mels = { eq: base };
+    for (let k = 2; k <= len; k++) mels[k] = variant(k - 1);
+    const ids = ["eq", ...range(2, len).map(String)];
+    const answer = r.next() < 0.34 ? "eq" : String(r.int(2, len));
+    const optPlay = Object.fromEntries(ids.map(id => [id, M.scoreEvents(melScore(mels[id], tonic, key))]));
+    const nm = (mel, i) => M.spellName(tonic + M.degreeSt(mel[i]), key);
+    return {
+      kind: "choice", cat: "pen", item: `pen:igual:${len}`, noAuto: true, noConf: true,
+      prompt: "Leé la melodía e imaginá cómo suena. Después tocá ▶: ¿suena lo que está escrito?",
+      score: melScore(base, tonic, key), zoom: 1.7,
+      play: optPlay[answer], answer, optPlay, changed: answer === "eq" ? null : +answer - 1,
+      options: ids.map(id => ({ id, label: id === "eq" ? "Suena igual" : `Cambia la ${id}ª nota` })),
+      explain: answer === "eq" ? `Sonó exactamente lo escrito: ${melNames(base, tonic, key)}.`
+        : `Cambió la ${answer}ª nota: estaba escrito ${nm(base, +answer - 1)} y sonó ${nm(mels[answer], +answer - 1)}.`
+    };
+  };
+
+  // Dictado en el pentagrama: suena la tonalidad y una melodía, y se escribe nota por nota.
+  M.gens.writeMelody = function (r, p, ctx) {
+    const key = r.pick(p.keys || [0]), tonic = writeTonic(key);
+    const degs = p.degs || [0, 1, 2, 3, 4, 5, 6, 7], len = p.len || 4;
+    const mel = melDegrees(r, degs, len, p.maxLeap || 2), notes = mel.map(d => tonic + M.degreeSt(d));
+    const cad = M.cadence(M.pc(key)), t0 = M.endOf(cad) + 0.6, seq = M.seq(notes, 0.7, 0.75);
+    return {
+      kind: "write", cat: "pen", item: `pen:esc:${len}`, clef: "g", key, tonic,
+      prompt: `Escuchá la melodía de ${len} notas y escribila en el pentagrama. La primera ya está.`,
+      play: [...cad, ...M.shift(seq, t0)], replay: seq, context: cad, answer: notes, pad: degs.map(d => tonic + M.degreeSt(d)),
+      explain: `Era ${melNames(mel, tonic, key)}, en ${M.keyLabel(key)} (en do móvil: ${mel.map(d => M.SOLFEO[d]).join(" – ")}).`
+    };
+  };
+
   // Para el gimnasio y el repaso: qué ítems hay en cada categoría y cómo se pide un ítem puntual.
   M.CATS = {
     int: { name: "Intervalos", gen: "interval" },
@@ -402,10 +610,19 @@
     sc: { name: "Escalas", gen: "scale" },
     cd: { name: "Acordes por grado", gen: "chordDeg" },
     pr: { name: "Progresiones", gen: "progression" },
-    hilo: { name: "Agudo / grave" }, same: { name: "Igual / distinto" }, mel: { name: "Dictado melódico" }, sing: { name: "Canto" }
+    hilo: { name: "Agudo / grave" }, same: { name: "Igual / distinto" }, mel: { name: "Dictado melódico" }, sing: { name: "Canto" },
+    pen: { name: "Pentagrama" }
   };
   M.itemLabel = function (key) {
-    const [c, a, b] = key.split(":");
+    const [c, a, b, d] = key.split(":");
+    if (c === "pen") {
+      if (a === "lee") return `Leer ${M.stepName(+d, 0, true)} (${M.CLEFS[b].name})`;
+      if (a === "int") return `Leer ${M.INT[b].name}`;
+      if (a === "oir") return `¿Cuál sonó? (melodías de ${b} notas)`;
+      if (a === "rit") return "Leer ritmos";
+      if (a === "igual") return `¿Suena lo escrito? (${b} notas)`;
+      if (a === "esc") return `Escribir melodías de ${b} notas`;
+    }
     if (c === "int") return `${M.INT[a].name} ${b === "asc" ? "↑" : b === "desc" ? "↓" : "(armónico)"}`;
     if (c === "deg") return M.degreeLabel(+a);
     if (c === "ch") return M.CHORDS[a].name;
@@ -429,7 +646,7 @@
   };
   // Pregunta puntual para un ítem (repaso). options: los otros ítems de la categoría que ya viste (mínimo 3).
   M.questionFor = function (key, r, ctx, peers) {
-    const [c, a, b] = key.split(":");
+    const [c, a, b, d] = key.split(":");
     const fill = (all, cur, n = 4) => { const s = [cur, ...(peers || []).filter(x => x !== cur && all.includes(x))]; for (const x of r.shuffle(all)) if (s.length < n && !s.includes(x)) s.push(x); return s.slice(0, Math.max(n, Math.min(6, s.length))).sort((x, y) => all.indexOf(x) - all.indexOf(y)); };
     if (c === "int") return M.gens.interval(r, { set: fill(M.INTERVALS.slice(1).map(i => i.id), a), dir: [b], force: [a, b] }, ctx);
     if (c === "deg") return M.gens.degree(r, { set: fill([0, 1, 2, 3, 4, 5, 6], +a).map(Number), force: +a }, ctx);
@@ -440,12 +657,20 @@
     if (c === "mel") return M.gens.melody(r, { len: +a, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 }, ctx);
     if (c === "hilo") return M.gens.hilo(r, { min: 1, max: 3 }, ctx);
     if (c === "same") return M.gens.same(r, { cents: [+a] }, ctx);
+    if (c === "pen") {
+      if (a === "lee") return M.gens.readNote(r, { clef: b, force: +d }, ctx);
+      if (a === "int") return M.gens.readInterval(r, { set: fill(M.INTERVALS.slice(1).map(i => i.id), b), force: b }, ctx);
+      if (a === "oir") return M.gens.seeHear(r, { len: +b, degs: [0, 1, 2, 3, 4, 5, 6, 7] }, ctx);
+      if (a === "rit") return M.gens.seeHear(r, { mode: "rhythm", level: "eighths" }, ctx);
+      if (a === "igual") return M.gens.readMatch(r, { len: +b, degs: [0, 1, 2, 3, 4, 5, 6, 7] }, ctx);
+      if (a === "esc") return M.gens.writeMelody(r, { len: +b }, ctx);
+    }
     return null; // el canto no entra al repaso automático
   };
 
   // ¿La respuesta es correcta?
   M.check = function (q, given) {
-    if (q.kind === "melody") return Array.isArray(given) && given.length === q.answer.length && given.every((d, i) => d === q.answer[i]);
+    if (q.kind === "melody" || q.kind === "write") return Array.isArray(given) && given.length === q.answer.length && given.every((d, i) => d === q.answer[i]);
     return given === q.answer;
   };
 
@@ -532,6 +757,7 @@
       lessons: {}, // id -> { stars, best, runs }
       stats: {}, // item -> { n, ok, ewma, last }
       conf: {}, // "cat|correcta|elegida" -> veces
+      scores: {}, // partituras escritas: id -> { title, clef, key, time, bpm, notes: [{ m, d, e? }], at, del? }
       settings: { notation: "lat", timbre: "piano", tempo: 1, lo: 48, hi: 72, voice: "media", theme: "auto", sfx: true, octaveFree: true, volume: 0.9 },
       sync: null, // { at }: cuándo se sincronizó por última vez con la cuenta de Google
       onboarded: false
@@ -543,6 +769,7 @@
       const out = Object.assign(d, s);
       out.settings = Object.assign(M.store.defaults().settings, s.settings || {});
       out.devDays = out.devDays || {};
+      out.scores = out.scores && typeof out.scores === "object" && !Array.isArray(out.scores) ? out.scores : {};
       if (out.sync && out.sync.code) out.sync = null; // la sincronización por link secreto ya no existe
       out.version = 2;
       return out;
@@ -589,6 +816,11 @@
         if (!o || st.n > o.n || (st.n === o.n && (st.last || "") > (o.last || ""))) out.stats[k] = st;
       }
       for (const [k, v] of Object.entries(b.conf)) out.conf[k] = Math.max(out.conf[k] || 0, v);
+      // partituras: queda la versión más nueva de cada una (las borradas quedan marcadas con del, así no reviven)
+      for (const [id, sc] of Object.entries(b.scores)) {
+        const o = out.scores[id];
+        if (!o || (sc.at || 0) > (o.at || 0) || ((sc.at || 0) === (o.at || 0) && JSON.stringify(sc) > JSON.stringify(o))) out.scores[id] = sc;
+      }
       out.bestStreak = Math.max(out.bestStreak || 0, b.bestStreak || 0);
       out.onboarded = out.onboarded || b.onboarded;
       return M.store.recount(out);
@@ -612,7 +844,7 @@
     s.n++; if (ok) s.ok++;
     s.ewma = s.ewma * 0.7 + (ok ? 1 : 0) * 0.3;
     s.last = now;
-    if (!ok && q.kind === "choice" && given != null && q.optPlay) {
+    if (!ok && q.kind === "choice" && given != null && q.optPlay && !q.noConf) {
       const k = `${q.cat}|${q.answer}|${given}`;
       S.conf[k] = (S.conf[k] || 0) + 1;
     }

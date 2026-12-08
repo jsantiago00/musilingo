@@ -230,6 +230,36 @@ canvas.trace { width: 100%; height: 220px; display: block; border-radius: 14px; 
 .refs td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .refs { border-collapse: collapse; width: 100%; }
 
+/* pentagrama */
+svg.staff { width: 100%; height: auto; display: block; margin: 0 auto; color: var(--ink); overflow: visible; }
+.staff .nh { transition: color .1s; }
+.staff .nh.hl, .staff .nh.sel { color: var(--primary); }
+.staff .nh.ok { color: var(--ok); }
+.staff .nh.bad { color: var(--bad); }
+.staffbox { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 12px 10px; }
+.stx { display: block; width: 100%; border: 2px solid var(--line); background: var(--bg); border-radius: 14px; padding: 6px 8px; margin: 8px 0; box-shadow: 0 2px 0 var(--line); color: var(--ink); }
+.stx:active { transform: translateY(2px); box-shadow: none; }
+.stx svg.staff { max-height: 150px; }
+.opt.score { padding: 8px 10px; }
+.opt .cap { font-size: .82rem; }
+.bigplay.sm { width: 76px; height: 76px; }
+.bigplay.sm .ic { width: 34px; height: 34px; margin-left: 4px; }
+.seg.tabs button { font-size: .8rem; padding: 8px 2px; }
+.ed-sticky { position: sticky; top: 0; z-index: 5; background: var(--card); padding: calc(6px + env(safe-area-inset-top)) 0 6px; margin-top: -6px; }
+.ed-staff { max-height: 30vh; overflow-y: auto; border-radius: 14px; background: var(--bg); border: 2px solid var(--line); padding: 8px 6px; }
+.ed-staff .nh { cursor: pointer; }
+.ed-empty { text-align: center; color: var(--muted); font-size: .85rem; font-weight: 700; margin: 4px 0 0; }
+.durs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.durs .tog, .edbtns .tog { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: .72rem; }
+.edbtns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.edbtns .tog { font-size: .8rem; min-height: 44px; justify-content: center; }
+.tog:disabled { opacity: .45; }
+select.inp { width: auto; }
+.sc-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.sc-row:last-child { border-bottom: 0; }
+.sc-row button.open { flex: 1; text-align: left; background: none; border: 0; padding: 4px 0; }
+.sc-row.on b { color: var(--primary); }
+
 /* progreso */
 .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .stat { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 12px; }
@@ -283,6 +313,7 @@ details.fold summary { font-weight: 900; cursor: pointer; }
 </svg>
 
 <script src="engine.js"></script>
+<script src="staff.js"></script>
 <script src="audio.js"></script>
 <script src="content/curso.js"></script>
 <script id="app-script">
@@ -356,9 +387,29 @@ function specEvents(spec) {
   }
   return [];
 }
+// Toca una partitura y resalta cada nota mientras suena (el, si está, es donde está dibujada).
+let hlTimers = [], hlGen = 0;
+function clearHl() { hlTimers.forEach(clearTimeout); hlTimers = []; document.querySelectorAll(".staff .nh.hl").forEach(n => n.classList.remove("hl")); }
+function playScore(score, el, opt = {}) {
+  clearHl();
+  const gen = ++hlGen, from = opt.from || 0, tempo = opt.tempo || 1;
+  const evs = M.scoreEvents({ ...score, notes: score.notes.slice(from) }, opt.bpm).map(e => ({ ...e, i: e.i + from }));
+  const p = A.play(evs, { tempo });
+  if (el) for (const e of evs) hlTimers.push(setTimeout(() => {
+    el.querySelectorAll(".nh.hl").forEach(n => n.classList.remove("hl"));
+    const g = el.querySelector(`.nh[data-i="${e.i}"]`); if (g) g.classList.add("hl");
+  }, (e.t / tempo + 0.06) * 1000));
+  return p.then(() => { if (gen === hlGen) clearHl(); });
+}
+// los pentagramas de la teoría (button.stx) se dibujan al mostrar la lección
+function fillStaffs(root) {
+  for (const b of root.querySelectorAll(".stx[data-staff]")) { const sc = M.parseStaff(b.dataset.staff); b.innerHTML = M.staff.svg(sc, { names: sc.names, zoom: 1.5 }); }
+}
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-play]");
   if (b) { e.preventDefault(); A.play(specEvents(b.dataset.play)); return; }
+  const st = e.target.closest("[data-staff]");
+  if (st) { e.preventDefault(); A.ensure(); playScore(M.parseStaff(st.dataset.staff), st, { tempo: A.tempo }); return; }
   const g = e.target.closest("[data-go]");
   if (g) { e.preventDefault(); A.sfx("tap"); location.hash = g.dataset.go; }
 });
@@ -367,7 +418,7 @@ document.addEventListener("click", e => {
 let cleanupFn = null;
 function route() {
   if (cleanupFn) { cleanupFn(); cleanupFn = null; }
-  A.stop();
+  A.stop(); clearHl();
   const sh = $("#sheet"); if (sh) sh.remove();
   const h = location.hash || "#/";
   const [, page, arg] = h.split("/");
@@ -416,7 +467,7 @@ function renderHome() {
       const L = S.lessons[l.id], stars = L ? L.stars : 0;
       const off = [0, 50, 70, 30, -30, -70, -50][li % 7];
       const state = stars ? "done" : (nx && nx.id === l.id ? "next" : "todo");
-      html += `<button class="node ${state}" style="transform:translateX(${off}px)" data-go="#/leccion/${l.id}"><span class="dot">${stars ? "★" : l.sing ? "🎤" : li + 1}</span>
+      html += `<button class="node ${state}" style="transform:translateX(${off}px)" data-go="#/leccion/${l.id}"><span class="dot">${stars ? "★" : l.sing ? "🎤" : l.staff ? "🎼" : li + 1}</span>
         <span class="lt">${esc(l.title)}</span><span class="st">${stars ? "★".repeat(stars) + `<span class="no">${"★".repeat(3 - stars)}</span>` : ""}</span></button>`;
     });
     html += `</div></div>`;
@@ -441,7 +492,8 @@ function renderLesson(id) {
     <div class="card theory">${l.intro}</div>
     ${L ? `<p class="center small muted">Tu mejor resultado: ${L.best}% · ${"★".repeat(L.stars)}</p>` : ""}
     <button class="btn block big" id="go">${l.sing ? ic("mic") : ic("play")} ${L ? "Practicar de nuevo" : "Empezar"}</button>
-    <p class="center small muted">${l.n} ejercicios · tocá ▶ para escuchar los ejemplos</p></div>`;
+    <p class="center small muted">${l.n} ejercicios · tocá ▶ ${l.intro.includes("data-staff") ? "o el pentagrama " : ""}para escuchar los ejemplos</p></div>`;
+  fillStaffs(app);
   $("#go").onclick = () => {
     A.ensure();
     const qs = M.buildSession(l.ex, l.n, rnd(), ctx());
@@ -471,14 +523,15 @@ function cur() { return SES.queue[SES.pos]; }
 function renderPlay() {
   const q = cur();
   if (!q) return finish();
-  SES.answered = false; SES.given = null; SES.input = q.kind === "melody" ? [q.answer[0]] : null;
+  SES.answered = false; SES.given = null; SES.input = q.kind === "melody" || q.kind === "write" ? [q.answer[0]] : null;
   const gym = SES.mode === "gym";
   const prog = gym ? null : Math.min(100, SES.firsts / SES.firstTotal * 100);
   let html = `<div class="screen full"><div class="play-top"><button class="iconbtn" id="quit" title="Salir">${ic("x")}</button>
     ${gym ? `<div class="grow"><b>${esc(SES.title)}</b></div><span class="counter">✓ ${SES.correct}/${SES.firsts} · 🔥${SES.streak}</span>` : `<div class="bar pr"><i style="width:${prog}%"></i></div>`}</div>
     <div class="prompt">${q.retry ? `<span class="small muted">Otra vez: </span>` : ""}${q.prompt}</div>
-    <div class="listen"><button class="bigplay" id="playBtn" aria-label="Escuchar">${ic("play")}</button>
-      <div class="subplay">${q.replay ? `<button class="btn ghost sm" id="replayBtn">Solo ${q.kind === "melody" ? "la melodía" : q.cat === "cd" ? "el acorde" : "la nota"}</button>` : ""}
+    ${q.score ? `<div class="staffbox" id="qStaff">${M.staff.svg(q.score, { zoom: q.zoom || 1.7 })}</div>` : ""}
+    <div class="listen"><button class="bigplay ${q.score ? "sm" : ""}" id="playBtn" aria-label="Escuchar">${ic("play")}</button>
+      <div class="subplay">${q.replay ? `<button class="btn ghost sm" id="replayBtn">Solo ${q.kind === "melody" || q.kind === "write" ? "la melodía" : q.cat === "cd" ? "el acorde" : "la nota"}</button>` : ""}
       ${q.context ? `<button class="btn ghost sm" id="ctxBtn">Tonalidad</button>` : ""}
       ${q.kind !== "sing" ? `<button class="btn ghost sm" id="slowBtn">🐢 Lento</button>` : ""}</div></div>
     <div id="area"></div><div class="spacer"></div></div>`;
@@ -493,14 +546,17 @@ function renderPlay() {
   SES.playIt = playIt;
   if (q.kind === "choice") renderChoice(q);
   else if (q.kind === "melody") renderMelody(q);
+  else if (q.kind === "write") renderWrite(q);
   else if (q.kind === "sing") return renderSing(q);
-  setTimeout(() => { if (cur() === q && !SES.answered) playIt(q.play); }, 250);
+  if (!q.noAuto) setTimeout(() => { if (cur() === q && !SES.answered) playIt(q.play); }, 250);
 }
 
 function renderChoice(q) {
   const area = $("#area");
-  const n = q.options.length;
-  area.innerHTML = `<div class="opts ${n === 2 ? "two" : ""}">${q.options.map((o, i) => `<button class="opt" data-id="${esc(o.id)}"><span>${esc(o.label)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</button>`).join("")}</div>
+  const n = q.options.length, scores = q.options.some(o => o.score);
+  area.innerHTML = `<div class="opts ${scores ? "one" : n === 2 ? "two" : ""}">${q.options.map((o, i) => o.score
+    ? `<button class="opt score" data-id="${esc(o.id)}">${M.staff.svg(o.score, { zoom: 1.5 })}<small class="cap"${o.hideLabel ? " hidden" : ""}>${esc(o.label)}</small></button>`
+    : `<button class="opt" data-id="${esc(o.id)}"><span>${esc(o.label)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</button>`).join("")}</div>
     <p class="hint">Podés escuchar todas las veces que quieras. En la compu: espacio repite, 1-9 elige.</p>`;
   area.querySelector(".opts").onclick = e => {
     const b = e.target.closest(".opt"); if (!b) return;
@@ -540,6 +596,36 @@ function renderMelody(q) {
   draw();
 }
 
+// Dictado en el pentagrama: los botones son notas de la escala; lo elegido se ve escrito.
+function renderWrite(q) {
+  const area = $("#area");
+  const minWidth = 60 + Math.abs(M.KEY_SIG[M.pc(q.key)]) * 9 + q.answer.length * 30;
+  const draw = () => {
+    const inp = SES.input, marks = {};
+    if (SES.answered) inp.forEach((m, i) => { if (i > 0) marks[i] = m === q.answer[i] ? "ok" : "bad"; });
+    const sc = notes => ({ clef: q.clef, key: q.key, notes: notes.map(m => ({ m, d: 1 })) });
+    const wrong = SES.answered && !M.check(q, inp);
+    area.innerHTML = `<div class="staffbox">${M.staff.svg(sc(inp), { marks, zoom: 1.8, minWidth })}
+        <div class="center small muted">${SES.answered ? (wrong ? "Lo tuyo" : "¡Así es!") : `${inp.length} de ${q.answer.length} notas`}</div>
+        ${wrong ? `<div style="margin-top:8px">${M.staff.svg(sc(q.answer), { zoom: 1.8, minWidth, names: true, marks: Object.fromEntries(q.answer.map((m, i) => [i, "ok"])) })}</div><div class="center small muted">La correcta</div>` : ""}</div>
+      <div class="pad" style="margin-top:14px">${q.pad.map(m => { const s = M.spell(m, q.key); return `<button class="opt" data-m="${m}">${esc(M.stepName(s.step, s.alt))}<small>${Math.floor(s.step / 7)}</small></button>`; }).join("")}
+      <button class="opt" data-back="1">⌫</button></div>
+      ${SES.answered ? "" : `<button class="btn block" id="checkMel" style="margin-top:14px" ${inp.length < q.answer.length ? "disabled" : ""}>Comprobar</button>`}
+      <p class="hint">Cada botón suena: probá hasta encontrar la nota. El número chico es la octava (Do4 es el Do central).</p>`;
+    area.querySelector(".pad").onclick = e => {
+      const b = e.target.closest(".opt"); if (!b) return;
+      if (b.dataset.back) { if (!SES.answered && SES.input.length > 1) { SES.input.pop(); draw(); } return; }
+      const m = +b.dataset.m;
+      A.note(m, 0.7);
+      if (SES.answered || SES.input.length >= q.answer.length) return;
+      SES.input.push(m); draw();
+    };
+    const cb = $("#checkMel"); if (cb) cb.onclick = () => answer(q, SES.input.slice());
+  };
+  SES.drawMel = draw;
+  draw();
+}
+
 function answer(q, given) {
   if (SES.answered) return;
   SES.answered = true; SES.given = given;
@@ -559,7 +645,12 @@ function answer(q, given) {
       const id = q.options.find(o => String(o.id) === b.dataset.id).id;
       if (id === q.answer) b.classList.add("right"); else if (id === given) b.classList.add("wrong"); else b.classList.add("dim");
     }
-  } else if (q.kind === "melody") SES.drawMel();
+    app.querySelectorAll(".opt .cap[hidden]").forEach(x => { x.hidden = false; });
+  } else if (q.kind === "melody" || q.kind === "write") SES.drawMel();
+  // ¿suena lo escrito?: marco en el pentagrama la nota que cambió
+  if (q.changed != null && $("#qStaff")) $("#qStaff").innerHTML = M.staff.svg(q.score, { zoom: q.zoom || 1.7, marks: { [q.changed]: "bad" } });
+  // leer una nota: al contestar, suena, para unir cómo se ve con cómo suena
+  if (q.playAfter) setTimeout(() => { if (cur() === q) SES.playIt(q.play); }, 380);
   showSheet(q, ok, given);
 }
 
@@ -573,7 +664,7 @@ function showSheet(q, ok, given) {
     btns += `<button class="btn ghost sm" data-cmp="answer">▶ ${esc(lab(q.answer))}</button>`;
     if (!ok && given != null) btns += `<button class="btn ghost sm" data-cmp="given">▶ Elegiste: ${esc(lab(given))}</button>`;
   }
-  if (q.kind === "melody") {
+  if (q.kind === "melody" || q.kind === "write") {
     btns += `<button class="btn ghost sm" data-cmp="answer">▶ La correcta</button>`;
     if (!ok) btns += `<button class="btn ghost sm" data-cmp="given">▶ La tuya</button>`;
   }
@@ -588,7 +679,8 @@ function showSheet(q, ok, given) {
     if (q.kind === "melody") {
       const seq = c.dataset.cmp === "answer" ? q.answer : given;
       SES.playIt(M.seq(seq.map(d => q.tonic + M.degreeSt(d)), 0.7, 0.75));
-    } else SES.playIt(q.optPlay[c.dataset.cmp === "answer" ? q.answer : given]);
+    } else if (q.kind === "write") SES.playIt(M.seq(c.dataset.cmp === "answer" ? q.answer : given, 0.7, 0.75));
+    else SES.playIt(q.optPlay[c.dataset.cmp === "answer" ? q.answer : given]);
   };
   $("#next").onclick = next;
   $("#next").focus({ preventScroll: true });
@@ -719,6 +811,16 @@ const GYM = {
   cd: { title: "Acordes por grado", icon: "🎸", gen: "chordDeg", items: ["I", "ii", "iii", "IV", "V", "vi", "vii°"].map(x => ({ id: x, label: x })), def: ["I", "IV", "V"] },
   pr: { title: "Progresiones", icon: "🔁", gen: "progression", items: Object.entries(M.PROGRESSIONS).map(([k, c]) => ({ id: k, label: c.name.replace(/b(VI|VII|III)/g, "♭$1") })), def: ["pop", "doowop", "rock"] },
   mel: { title: "Dictado melódico", icon: "📝", gen: "melody", items: [0, 1, 2, 3, 4, 5, 6, 7].map(d => ({ id: d, label: M.SOLFEO[d] })), def: [0, 1, 2, 3, 4], len: true },
+  lee: { title: "Leer notas", icon: "🎼", gen: "readNote", min: 1, def: ["g"],
+    items: [{ id: "g", label: "Clave de sol" }, { id: "f", label: "Clave de fa" }, { id: "arm", label: "Con armadura" }],
+    build: c => { const keys = c.set.includes("arm") ? [0, 7, 5, 2, 10, 9, 3] : [0], clefs = c.set.filter(x => x === "g" || x === "f");
+      return (clefs.length ? clefs : ["g"]).map(cl => ({ gen: "readNote", p: { clef: cl, keys, steps: Array.from({ length: 13 }, (_, i) => (cl === "g" ? 28 : 16) + i) } })); } },
+  leint: { title: "Leer intervalos", icon: "🎼", gen: "readInterval", items: M.INTERVALS.slice(1).map(i => ({ id: i.id, label: i.short })), def: ["M2", "M3", "P4", "P5", "P8"] },
+  ver: { title: "¿Cuál sonó? (pentagrama)", icon: "👀", gen: "seeHear", items: [], def: [], len: true, build: c => [{ gen: "seeHear", p: { len: c.len, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 } }] },
+  igual: { title: "¿Suena lo escrito?", icon: "🔍", gen: "readMatch", items: [], def: [], len: true, build: c => [{ gen: "readMatch", p: { len: c.len, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 } }] },
+  rit: { title: "Leer ritmos", icon: "🥁", gen: "seeHear", min: 0, def: ["eighths"], items: [{ id: "eighths", label: "Con corcheas y puntillo" }],
+    build: c => [{ gen: "seeHear", p: { mode: "rhythm", level: c.set.includes("eighths") ? "eighths" : "basic" } }] },
+  esc: { title: "Dictado en el pentagrama", icon: "✍️", gen: "writeMelody", items: [], def: [], len: true, build: c => [{ gen: "writeMelody", p: { len: c.len } }] },
   hilo: { title: "Agudo / grave", icon: "🎚️", gen: "hilo", items: [], def: [] },
   sing: { title: "Cantar notas", icon: "🎤", gen: "singNote", items: [], def: [] },
   singi: { title: "Cantar intervalos", icon: "🎤", gen: "singInterval", items: M.INTERVALS.slice(1).map(i => ({ id: i.id, label: i.short })), def: ["M2", "M3", "P5", "P8"] }
@@ -758,12 +860,12 @@ function renderGymCfg(k) {
   if ($("#arp")) $("#arp").onclick = () => { c.arp = !c.arp; re(); };
   if ($("#len")) $("#len").onclick = e => { const b = e.target.closest("button"); if (b) { c.len = +b.dataset.n; re(); } };
   $("#go").onclick = () => {
-    const min = g.gen === "melody" ? 3 : g.items.length ? 2 : 0;
+    const min = g.min ?? (g.gen === "melody" ? 3 : g.items.length ? 2 : 0);
     if (g.items.length && c.set.length < min) return toast(`Elegí al menos ${min}.`);
     const p = g.gen === "interval" ? { set: c.set, dir: c.dir } : g.gen === "chord" ? { set: c.set, arp: c.arp }
       : g.gen === "melody" ? { degs: c.set.map(Number), len: c.len, maxLeap: 3 } : g.gen === "hilo" ? { min: 1, max: 5 } : { set: c.set };
     if (g.gen === "degree") p.set = c.set.map(Number);
-    const exs = [{ gen: g.gen, p }];
+    const exs = g.build ? g.build(c) : [{ gen: g.gen, p }];
     A.ensure();
     startSession({ mode: "gym", title: g.title, exs, qs: M.buildSession(exs, 5, rnd(), ctx()) });
   };
@@ -773,11 +875,11 @@ function renderGymCfg(k) {
 let toolTab = "piano";
 function renderTools(tab) {
   toolTab = tab || toolTab;
-  const tabs = { piano: "Piano", afinador: "Afinador", biblio: "Biblioteca", refs: "Canciones" };
+  const tabs = { piano: "Piano", partitura: "Pentagrama", afinador: "Afinador", biblio: "Biblioteca", refs: "Canciones" };
   app.innerHTML = `<div class="screen"><div class="head"><h1 class="grow">Herramientas</h1></div>
-    <div class="seg">${Object.entries(tabs).map(([k, n]) => `<button class="${toolTab === k ? "on" : ""}" data-go="#/herramientas/${k}">${n}</button>`).join("")}</div>
+    <div class="seg tabs">${Object.entries(tabs).map(([k, n]) => `<button class="${toolTab === k ? "on" : ""}" data-go="#/herramientas/${k}">${n}</button>`).join("")}</div>
     <div id="tool"></div></div>`;
-  ({ piano: toolPiano, afinador: toolTuner, biblio: toolLib, refs: toolRefs })[toolTab]();
+  ({ piano: toolPiano, partitura: toolScore, afinador: toolTuner, biblio: toolLib, refs: toolRefs })[toolTab]();
 }
 let pianoBase = 48;
 function toolPiano() {
@@ -791,11 +893,13 @@ function toolPiano() {
     el.innerHTML = `<div class="card stack"><p class="small muted" style="margin:0">Tocá para buscar las notas de una canción. Arrastrá el dedo para hacer glissando.</p>
       <div class="piano" id="pno">${whites.map(k => `<div class="w" data-m="${k.m}" style="left:${k.wi * W}%;width:${W}%">${M.pc(k.m) === 0 ? M.noteName(k.m, true) : M.noteName(k.m)}</div>`).join("")}
       ${blacks.map(k => `<div class="b" data-m="${k.m}" style="left:${(k.wi - 0.32) * W}%;width:${W * 0.64}%"></div>`).join("")}</div>
-      <div class="row"><button class="btn ghost sm" id="dn">◀ Octava</button><div class="grow center"><b id="lastN" style="font-size:1.4rem">—</b></div><button class="btn ghost sm" id="up">Octava ▶</button></div></div>
+      <div class="row"><button class="btn ghost sm" id="dn">◀ Octava</button><div class="grow center"><b id="lastN" style="font-size:1.4rem">—</b></div><button class="btn ghost sm" id="up">Octava ▶</button></div>
+      <div id="pnoStaff" style="min-height:96px"></div></div>
       <div class="card small muted"><b>¿Cómo saco una canción?</b><ol style="padding-left:18px;margin:6px 0 0"><li>Cantá la primera nota de la melodía y buscala en el piano (o con el afinador).</li><li>Pensá si la siguiente sube o baja, y cuánto (intervalo).</li><li>Encontrá la tónica: la nota donde la canción «descansa». Desde ahí, pensá en grados (do móvil).</li><li>Para los acordes: buscá el bajo y probá I, IV, V y vi de esa tonalidad.</li></ol></div>`;
     const pno = $("#pno");
     let lastM = null;
-    const hit = (x, y) => { const t = document.elementFromPoint(x, y); const k = t && t.closest("[data-m]"); if (!k || !pno.contains(k)) return; const m = +k.dataset.m; if (m === lastM) return; lastM = m; A.note(m, 1.2); $("#lastN").textContent = M.noteName(m, true); pno.querySelectorAll(".on").forEach(n => n.classList.remove("on")); k.classList.add("on"); };
+    const hit = (x, y) => { const t = document.elementFromPoint(x, y); const k = t && t.closest("[data-m]"); if (!k || !pno.contains(k)) return; const m = +k.dataset.m; if (m === lastM) return; lastM = m; A.note(m, 1.2); $("#lastN").textContent = M.noteName(m, true);
+      $("#pnoStaff").innerHTML = M.staff.svg({ clef: m < 60 ? "f" : "g", key: 0, notes: [{ m, d: 4 }] }, { zoom: 1.3 }); pno.querySelectorAll(".on").forEach(n => n.classList.remove("on")); k.classList.add("on"); };
     pno.onpointerdown = e => { A.ensure(); lastM = null; pno.setPointerCapture(e.pointerId); hit(e.clientX, e.clientY); };
     pno.onpointermove = e => { if (e.buttons) hit(e.clientX, e.clientY); };
     pno.onpointerup = () => { lastM = null; setTimeout(() => pno.querySelectorAll(".on").forEach(n => n.classList.remove("on")), 150); };
@@ -864,6 +968,171 @@ function toolTuner() {
   };
   cleanupFn = () => { cancelAnimationFrame(raf); A.mic.stop(); };
 }
+/* ---------- Pentagrama: escribir melodías ---------- */
+const ED = { id: null, draft: null, sel: null, dur: 1, dot: false, names: false, base: null, playing: false };
+const EXAMPLES = [
+  { title: "Estrellita, ¿dónde estás? (popular)", clef: "g", key: 0, time: "4/4", bpm: 100,
+    notes: "60:1,60:1,67:1,67:1,69:1,69:1,67:2,65:1,65:1,64:1,64:1,62:1,62:1,60:2,67:1,67:1,65:1,65:1,64:1,64:1,62:2,67:1,67:1,65:1,65:1,64:1,64:1,62:2,60:1,60:1,67:1,67:1,69:1,69:1,67:2,65:1,65:1,64:1,64:1,62:1,62:1,60:2" },
+  { title: "Himno a la alegría (Beethoven)", clef: "g", key: 0, time: "4/4", bpm: 104,
+    notes: "64:1,64:1,65:1,67:1,67:1,65:1,64:1,62:1,60:1,60:1,62:1,64:1,64:1.5,62:0.5,62:2,64:1,64:1,65:1,67:1,67:1,65:1,64:1,62:1,60:1,60:1,62:1,64:1,62:1.5,60:0.5,60:2" }
+];
+const newScore = (o = {}) => ({ title: "", clef: "g", key: 0, time: "4/4", bpm: 80, notes: [], at: 0, ...o });
+function edScore() {
+  const sc = ED.id && S.scores[ED.id];
+  if (sc && !sc.del) return sc;
+  ED.id = null;
+  return ED.draft || (ED.draft = newScore());
+}
+// guarda: la partitura nueva recién se crea cuando tiene alguna nota
+function edTouch() {
+  const sc = edScore();
+  if (!ED.id) {
+    if (!sc.notes.length) return;
+    ED.id = M.newId(10); S.scores[ED.id] = sc; ED.draft = null;
+    if (!sc.title) { const d = new Date(); sc.title = `Melodía del ${d.getDate()}/${d.getMonth() + 1}`; }
+  }
+  sc.at = Date.now(); save();
+}
+function toolScore() {
+  const el = $("#tool");
+  const sc0 = edScore();
+  if (ED.base == null) ED.base = sc0.clef === "f" ? 36 : 60;
+  const curD = () => ED.dur * (ED.dot ? 1.5 : 1);
+  el.innerHTML = `<div class="card stack">
+      <div class="row"><input class="inp grow" id="edTitle" placeholder="Título" maxlength="60"><button class="btn ghost sm" id="edNew">Nueva</button></div>
+      <div class="ed-sticky"><div class="ed-staff" id="edStaff"></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="edPlay" style="min-width:118px">${ic("play")} Tocar</button>
+          <span class="small muted grow" id="edFrom"></span><button class="tog" id="edNames">Nombres</button></div></div>
+      <div class="piano" id="edPno"></div>
+      <div class="row"><button class="btn ghost sm" id="edDn">◀ Octava</button><div class="grow center small muted" id="edRange"></div><button class="btn ghost sm" id="edUp">Octava ▶</button></div>
+      <div class="durs" id="edDur">${M.DURS.map(x => `<button class="tog" data-d="${x.d}">${M.staff.figure(x.d)}${x.name}</button>`).join("")}</div>
+      <div class="edbtns"><button class="tog" id="edDot">Puntillo</button><button class="tog" id="edRest">Silencio</button><button class="tog" id="edEnh">♯ / ♭</button><button class="tog" id="edIns">Insertar</button><button class="tog" id="edDel">⌫</button></div>
+      <p class="small muted" id="edHelp" style="margin:0"></p></div>
+    <details class="fold" id="edSet"><summary>Clave, tonalidad, compás y tempo</summary><div class="stack" style="margin-top:10px">
+      <div class="seg" id="edClef"><button data-v="g">Clave de sol</button><button data-v="f">Clave de fa</button></div>
+      <div class="row"><select class="inp grow" id="edKey" aria-label="Tonalidad">${M.KEY_LIST.map(k => `<option value="${k}">${M.keyLabel(k)} (${Math.abs(M.KEY_SIG[k])}${M.KEY_SIG[k] < 0 ? "♭" : "♯"})</option>`).join("")}</select>
+        <select class="inp" id="edTime" aria-label="Compás">${Object.keys(M.TIMES).map(t => `<option value="${t}">${t}</option>`).join("")}<option value="">Sin compás</option></select></div>
+      <div class="row"><span class="small muted">Tempo: ♩ = <b id="edBpmV"></b></span><input type="range" min="40" max="180" step="2" id="edBpm" class="grow" aria-label="Tempo"></div>
+      <p class="small muted" style="margin:0">La tonalidad pone la armadura y decide si las teclas negras se escriben con ♯ o ♭ (con «♯ / ♭» cambiás una nota suelta).</p></div></details>
+    <div class="card stack"><b>Mis partituras</b><div id="edList"></div>
+      <p class="small muted" style="margin:0">Para leer: escribí la partitura que estás estudiando y tocala para escuchar cómo suena. Para componer: escribí lo que se te ocurre y corregilo de oído.</p>
+      <div class="row wrap"><span class="small muted">Ejemplos:</span>${EXAMPLES.map((x, i) => `<button class="pl" data-ex="${i}">${esc(x.title)}</button>`).join("")}</div></div>`;
+
+  const drawStaff = () => {
+    const sc = edScore(), box = $("#edStaff");
+    const width = Math.max(260, Math.round((box.clientWidth || 340) / 1.35));
+    const marks = ED.sel != null ? { [ED.sel]: "sel" } : {};
+    box.innerHTML = M.staff.svg(sc, { width, full: true, names: ED.names, marks, zoom: 3 }) + (sc.notes.length ? "" : `<p class="ed-empty">Tocá el piano para escribir notas.</p>`);
+  };
+  const drawPiano = () => {
+    const whites = [], blacks = [];
+    let wi = 0;
+    for (let m = ED.base; m <= ED.base + 24; m++) { if ([1, 3, 6, 8, 10].includes(M.pc(m))) blacks.push({ m, wi }); else whites.push({ m, wi: wi++ }); }
+    const W = 100 / wi;
+    $("#edPno").innerHTML = whites.map(k => `<div class="w" data-m="${k.m}" style="left:${k.wi * W}%;width:${W}%">${M.pc(k.m) === 0 ? M.noteName(k.m, true) : ""}</div>`).join("") +
+      blacks.map(k => `<div class="b" data-m="${k.m}" style="left:${(k.wi - 0.32) * W}%;width:${W * 0.64}%"></div>`).join("");
+    $("#edRange").textContent = `${M.noteName(ED.base, true)} a ${M.noteName(ED.base + 24, true)}`;
+  };
+  const drawList = () => {
+    const list = Object.entries(S.scores).filter(([, x]) => !x.del).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+    $("#edList").innerHTML = list.length ? list.map(([id, x]) => `<div class="sc-row ${id === ED.id ? "on" : ""}"><button class="open" data-open="${id}"><b>${esc(x.title || "Sin título")}</b><div class="small muted">${x.notes.length} nota${x.notes.length === 1 ? "" : "s"} · ${esc(M.keyLabel(x.key || 0))}${x.time ? " · " + x.time : ""}</div></button><button class="iconbtn" data-del="${id}" title="Borrar">${ic("x")}</button></div>`).join("")
+      : `<p class="small muted" style="margin:0">Todavía no escribiste nada. Lo que escribas se guarda solo (y se sincroniza si entraste con Google).</p>`;
+  };
+  const drawControls = () => {
+    const sc = edScore(), sel = ED.sel != null ? sc.notes[ED.sel] : null;
+    $("#edTitle").value = sc.title || "";
+    $("#edClef").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === sc.clef));
+    $("#edKey").value = String(sc.key || 0); $("#edTime").value = sc.time || "";
+    $("#edBpm").value = sc.bpm || 80; $("#edBpmV").textContent = sc.bpm || 80;
+    $("#edNames").classList.toggle("on", ED.names);
+    $("#edFrom").textContent = sel ? `desde la nota ${ED.sel + 1}` : "";
+    const di = sel ? M.staff.durInfo(sel.d) : null;
+    $("#edDur").querySelectorAll(".tog").forEach(b => b.classList.toggle("on", +b.dataset.d === (di ? di.b : ED.dur)));
+    $("#edDot").classList.toggle("on", di ? di.dot : ED.dot);
+    $("#edRest").classList.toggle("on", !!(sel && sel.m == null));
+    $("#edEnh").disabled = !(sel && sel.m != null && [1, 3, 6, 8, 10].includes(M.pc(sel.m)));
+    $("#edIns").disabled = !sel;
+    $("#edDel").disabled = !sc.notes.length;
+    $("#edHelp").innerHTML = sel
+      ? `<b>Nota ${ED.sel + 1} seleccionada</b> (${sel.m == null ? "silencio" : esc(M.spellName(sel.m, sc.key, true))}, ${M.durName(sel.d)}): el piano la cambia, las figuras cambian su duración. Tocala de nuevo para soltarla.`
+      : `Elegí la figura y tocá el piano: la nota se agrega al final. Tocá una nota del pentagrama para seleccionarla y corregirla.`;
+  };
+  const redraw = () => { drawStaff(); drawControls(); drawList(); };
+  const change = fn => { fn(edScore()); edTouch(); redraw(); };
+  const stopPlay = () => { A.stop(); clearHl(); ED.playing = false; const b = $("#edPlay"); if (b) b.innerHTML = `${ic("play")} Tocar`; };
+
+  $("#edStaff").onclick = e => {
+    const g = e.target.closest(".nh"); if (!g) return;
+    const i = +g.dataset.i, sc = edScore();
+    ED.sel = ED.sel === i ? null : i;
+    if (ED.sel != null && sc.notes[i].m != null) A.note(sc.notes[i].m, 0.8);
+    drawStaff(); drawControls();
+  };
+  $("#edPno").onpointerdown = e => {
+    const k = e.target.closest("[data-m]"); if (!k) return;
+    e.preventDefault(); A.ensure();
+    const m = +k.dataset.m; A.note(m, 0.9);
+    k.classList.add("on"); setTimeout(() => k.classList.remove("on"), 180);
+    const add = ED.sel == null;
+    change(sc => { if (!add) sc.notes[ED.sel] = { ...sc.notes[ED.sel], m, e: false }; else sc.notes.push({ m, d: curD() }); });
+    if (add) { const b = $("#edStaff"); b.scrollTop = b.scrollHeight; }
+  };
+  $("#edDur").onclick = e => {
+    const b = e.target.closest("[data-d]"); if (!b) return;
+    ED.dur = +b.dataset.d;
+    if (ED.sel != null) change(sc => { sc.notes[ED.sel].d = curD(); }); else drawControls();
+  };
+  $("#edDot").onclick = () => {
+    const sc = edScore();
+    if (ED.sel != null) { const di = M.staff.durInfo(sc.notes[ED.sel].d); ED.dur = di.b; ED.dot = !di.dot; change(s => { s.notes[ED.sel].d = curD(); }); }
+    else { ED.dot = !ED.dot; drawControls(); }
+  };
+  $("#edRest").onclick = () => change(sc => { if (ED.sel != null) sc.notes[ED.sel].m = null; else sc.notes.push({ m: null, d: curD() }); });
+  $("#edEnh").onclick = () => change(sc => { const n = sc.notes[ED.sel]; n.e = !n.e; });
+  $("#edIns").onclick = () => change(sc => { sc.notes.splice(ED.sel + 1, 0, { ...sc.notes[ED.sel] }); ED.sel++; });
+  $("#edDel").onclick = () => change(sc => {
+    if (ED.sel != null) { sc.notes.splice(ED.sel, 1); ED.sel = sc.notes.length ? Math.min(ED.sel, sc.notes.length - 1) : null; }
+    else sc.notes.pop();
+  });
+  $("#edTitle").oninput = e => { const sc = edScore(); sc.title = e.target.value; if (ED.id) { sc.at = Date.now(); save(); drawList(); } };
+  $("#edClef").onclick = e => { const b = e.target.closest("button"); if (!b) return; ED.base = b.dataset.v === "f" ? 36 : 60; drawPiano(); change(sc => { sc.clef = b.dataset.v; }); };
+  $("#edKey").onchange = e => change(sc => { sc.key = +e.target.value; });
+  $("#edTime").onchange = e => change(sc => { sc.time = e.target.value || null; });
+  $("#edBpm").oninput = e => { const sc = edScore(); sc.bpm = +e.target.value; $("#edBpmV").textContent = sc.bpm; if (ED.id) { sc.at = Date.now(); save(); } };
+  $("#edNames").onclick = () => { ED.names = !ED.names; drawStaff(); drawControls(); };
+  $("#edDn").onclick = () => { ED.base = Math.max(24, ED.base - 12); drawPiano(); };
+  $("#edUp").onclick = () => { ED.base = Math.min(84, ED.base + 12); drawPiano(); };
+  $("#edPlay").onclick = () => {
+    const sc = edScore();
+    if (ED.playing) return stopPlay();
+    if (!sc.notes.some(n => n.m != null)) return toast("Primero escribí alguna nota.");
+    A.ensure(); ED.playing = true; $("#edPlay").innerHTML = "■ Parar";
+    playScore(sc, $("#edStaff"), { bpm: sc.bpm, from: ED.sel != null ? ED.sel : 0 }).then(() => { if (ED.playing) stopPlay(); });
+  };
+  $("#edNew").onclick = () => { stopPlay(); const sc = edScore(); ED.id = null; ED.draft = newScore({ clef: sc.clef, key: sc.key, time: sc.time, bpm: sc.bpm }); ED.sel = null; redraw(); };
+  el.querySelector("[data-ex]").parentElement.onclick = e => {
+    const b = e.target.closest("[data-ex]"); if (!b) return;
+    stopPlay();
+    const x = EXAMPLES[+b.dataset.ex];
+    ED.id = null; ED.sel = null; ED.draft = newScore({ ...x, notes: M.parseStaff(`g;0;;${x.notes}`).notes });
+    ED.base = x.clef === "f" ? 36 : 60; drawPiano(); redraw();
+    toast("Se guarda como tuya si la cambiás.");
+  };
+  $("#edList").onclick = e => {
+    const o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
+    if (o) { stopPlay(); ED.id = o.dataset.open; ED.sel = null; ED.base = S.scores[ED.id].clef === "f" ? 36 : 60; drawPiano(); redraw(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (d) {
+      const x = S.scores[d.dataset.del];
+      if (!confirm(`¿Borrar «${x.title || "Sin título"}»?`)) return;
+      S.scores[d.dataset.del] = { title: x.title, notes: [], del: true, at: Date.now() };
+      if (ED.id === d.dataset.del) { ED.id = null; ED.draft = null; ED.sel = null; }
+      save(); redraw();
+    }
+  };
+  drawPiano(); redraw();
+  cleanupFn = stopPlay;
+}
+
 let libRoot = 60;
 function toolLib() {
   const el = $("#tool");
@@ -913,7 +1182,7 @@ function renderStats() {
     html += `<div class="card stack"><b>Lo que más confundís</b><p class="small muted" style="margin:0">Escuchalos uno al lado del otro hasta que notes la diferencia.</p>
       ${conf.map((c, i) => `<div class="row"><div class="grow small"><b>${esc(M.labelOf(c.cat, c.a))}</b> con <b>${esc(M.labelOf(c.cat, c.b))}</b> <span class="muted">(${c.n}×)</span></div>${["int", "ch", "sc", "pr", "deg", "cd"].includes(c.cat) ? `<button class="pl" data-cmp="${i}">▶ comparar</button>` : ""}</div>`).join("")}</div>`;
   }
-  const order = ["int", "deg", "ch", "sc", "cd", "pr", "mel", "hilo", "same", "sing"];
+  const order = ["int", "deg", "ch", "sc", "cd", "pr", "mel", "pen", "hilo", "same", "sing"];
   for (const c of order) {
     if (!cats[c]) continue;
     const rows = cats[c].sort((a, b) => a[1].ewma - b[1].ewma);
@@ -954,7 +1223,7 @@ function renderSettings() {
       <p><b>Aprender</b> es el camino: lecciones cortas de 6 a 14 ejercicios, en orden. Cada una empieza con un poco de teoría con ejemplos para escuchar.</p>
       <p><b>Cuando te equivocás</b>, podés escuchar lo que elegiste al lado de lo correcto, y tocar cualquier opción para oírla. Los errores vuelven al final de la lección.</p>
       <p><b>Practicar</b> es entrenamiento libre: elegís los intervalos, acordes o escalas y seguís lo que quieras. «Repasar lo flojo» arma una sesión con lo que más te cuesta.</p>
-      <p><b>Herramientas:</b> un piano para buscar notas, un afinador que dibuja tu voz, una biblioteca para escuchar cualquier acorde o escala, y canciones de referencia para los intervalos.</p>
+      <p><b>Herramientas:</b> un piano para buscar notas, un pentagrama para escribir melodías (las que estás leyendo o las que se te ocurren) y escucharlas, un afinador que dibuja tu voz, una biblioteca para escuchar cualquier acorde o escala, y canciones de referencia para los intervalos.</p>
       <p><b>Canto:</b> necesita permiso de micrófono. Mejor con auriculares y en un lugar sin ruido.</p>
       <p><b>Celu y compu:</b> en «Tu cuenta» entrás con Google en cada dispositivo. Desde ahí el progreso se combina solo, sin perder nada.</p>
       <p><b>Consejo:</b> 10 minutos todos los días rinden mucho más que una hora por semana. Cuidá la racha 🔥.</p>
