@@ -1,6 +1,5 @@
 // musilingo · sincronización entre dispositivos con login de Google.
-// Usa el proyecto de Firebase de efecen (efecen-46bfd), que ya tiene el login con Google activo y santiagososa.com.ar
-// autorizado. El progreso vive en Firestore en musilingo/{uid}; las reglas están en el repo de efecen (firestore.rules).
+// Proyecto de Firebase musilingo-jss. El progreso vive en Firestore en users/{uid}; las reglas están en firestore.rules.
 // Cada sincronización baja lo remoto, lo combina con lo local (M.store.merge, que no pierde nada) y sube el resultado.
 // Si este módulo no carga (por ejemplo, sin internet), la app funciona igual: solo falta la cuenta.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -9,16 +8,16 @@ import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.
 
 // configuración pública (no es secreta: el acceso lo controlan las reglas de Firestore)
 const firebaseConfig = {
-  apiKey: "AIzaSyBsvH3PCOiwAMt14ob9fk6yqsgrm11_PY4",
-  authDomain: "efecen-46bfd.firebaseapp.com",
-  projectId: "efecen-46bfd",
-  storageBucket: "efecen-46bfd.firebasestorage.app",
-  messagingSenderId: "747552107375",
-  appId: "1:747552107375:web:43b62755c914888536969a"
+  apiKey: "AIzaSyDE2YOXRXbNvs0GV59AJFEZXMJ2w7vTAng",
+  authDomain: "musilingo-jss.firebaseapp.com",
+  projectId: "musilingo-jss",
+  storageBucket: "musilingo-jss.firebasestorage.app",
+  messagingSenderId: "527101128050",
+  appId: "1:527101128050:web:5c7c4fc71e0d42043dc1eb"
 };
 
 const M = window.Musi;
-const fb = initializeApp(firebaseConfig, "musilingo");
+const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 auth.languageCode = "es";
 const db = getFirestore(fb);
@@ -27,7 +26,7 @@ const db = getFirestore(fb);
 const H = () => M.syncHooks;
 const Y = M.sync = { user: null, ready: false, state: "off", error: null };
 const notify = () => H() && H().changed();
-const ref = () => doc(db, "musilingo", Y.user.uid);
+const ref = () => doc(db, "users", Y.user.uid);
 
 Y.signIn = async () => {
   Y.error = null; Y.state = "busy"; notify();

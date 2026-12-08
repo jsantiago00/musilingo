@@ -23,7 +23,8 @@ Para usar el micrófono desde el celu hace falta **https** (por ejemplo, GitHub 
 index.html            la UI y el CSS (<script id="app-script">)
 engine.js             motor: teoría musical, generadores de ejercicios, detector de altura (YIN), progreso y estado
 audio.js              síntesis (Web Audio) y micrófono
-sync.js               login con Google y sincronización (Firebase del proyecto de efecen; las reglas están en ese repo)
+sync.js               login con Google y sincronización (Firebase, proyecto musilingo-jss)
+firestore.rules       reglas de Firestore
 content/curso.js      el curso: unidades → lecciones (teoría + ejercicios), solo datos
 service-worker.js     precache offline (stale-while-revalidate)
 manifest.json         PWA

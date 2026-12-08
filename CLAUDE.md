@@ -11,6 +11,7 @@
 | `content/curso.js` | `M.registerCourse({ units })`: unidades → lecciones con `intro` (HTML) y `ex` (lista de `{ gen, p, w }`). |
 | `index.html` | UI: router por hash (`#/`, `#/leccion/id`, `#/jugar`, `#/fin`, `#/practicar[/tipo]`, `#/herramientas[/tab]`, `#/progreso`, `#/ajustes`), sesión (`SES`), canto, gimnasio (`GYM`), herramientas, progreso y ajustes. |
 | `sync.js` | `M.sync` (módulo ES, SDK de Firebase desde gstatic): login con Google y sincronización entre dispositivos. Ver «Sincronización». |
+| `firestore.rules`, `firebase.json`, `.firebaserc` | Reglas de Firestore del proyecto `musilingo-jss` (`firebase deploy --only firestore:rules`). |
 | `service-worker.js` | `CACHE` y `CONTENT`. **Subí `CACHE` (`musilingo-vN`) en cada cambio publicado.** Todo archivo nuevo de `content/` va en `CONTENT` (lo verifica un test). |
 
 ## Eventos de audio
@@ -53,10 +54,10 @@ Para ver la UI: `python -m http.server 4173` y abrir `http://127.0.0.1:4173/`. E
 
 ## Sincronización
 
-- **Login con Google en el proyecto de efecen (`efecen-46bfd`).** Ese proyecto ya tenía Google activo y `santiagososa.com.ar` autorizado. En un proyecto nuevo, activar Authentication por API exige facturación, y desde la consola lleva clics. El progreso vive en `musilingo/{uid}` (campos `data`, JSON en texto de menos de 900 kB; `app == "musilingo"`; `updatedAt`). Solo el dueño lee y escribe.
-- **Las reglas están en el repo de efecen** (`jsantiago00/efecen`, `firestore.rules`, bloque `musilingo/{uid}`). Este repo no tiene configuración de Firebase a propósito: un `firebase deploy` acá pisaría las reglas de efecen. Para cambiar las reglas, editá las de efecen y desplegá desde allá.
+- **Proyecto de Firebase:** `musilingo-jss` (app web `musilingo-web`, Firestore en `southamerica-east1`). Se creó el 7/12/2026 borrando el proyecto `estudiantes-f678f`, que no usaba ninguna app (el plan gratis permite 10 proyectos).
+- **Login con Google**, como efecen. El usuario lo activó en la consola el 8/12/2026, porque por API exige facturación. `santiagososa.com.ar` está en los dominios autorizados. El progreso vive en `users/{uid}`, con los campos `data` (JSON en texto, menos de 900 kB), `app == "musilingo"` y `updatedAt`. Solo el dueño lee y escribe.
 - **Sin internet** el módulo no carga (importa el SDK de gstatic) y la app funciona igual, sin la tarjeta de cuenta.
-- **Antes** (7/12/2026) hubo una sincronización por link secreto en el proyecto `musilingo-jss`. `migrate` descarta el código viejo y `#/vincular/…` manda a Ajustes.
+- **Antes** (7/12/2026) hubo una sincronización por link secreto (`sync/{código}`, sin login). `migrate` descarta el código viejo y `#/vincular/…` manda a Ajustes.
 - **Cada sincronización:** baja lo remoto, lo combina con lo local (`M.store.merge`) y sube el resultado. Corre al entrar (`onAuthStateChanged`), al volver a la app (`visibilitychange`, y al irse sube lo pendiente), al recuperar internet y 3 s después de cada `save()`.
 - **`M.store.merge`** es idempotente y no depende del orden (tiene tests):
   - el XP va por dispositivo (`devDays[dev][fecha]`), y `xp`, `days`, `lastActive` y la racha se recalculan desde ahí (`recount`);
