@@ -403,6 +403,16 @@ section("archivos de la PWA");
   for (const f of ["engine.js", "staff.js", "trino.js", "audio.js", "sync.js", ...content]) ok(html.includes(`src="${f}"`), `index.html carga ${f}`);
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
   for (const i of man.icons) ok(fs.existsSync(path.join(ROOT, i.src)), `manifest: existe ${i.src}`);
+  // sin emojis: los íconos son dibujos SVG propios (los símbolos musicales y ▶ ◀ ★ ↔ sí van, como texto)
+  const okSym = new Set([..."★♪♩♯♭♮↔▶◀"]);
+  for (const f of ["index.html", "engine.js", ...content]) {
+    const txt = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const bad = [...new Set((txt.match(/\p{Extended_Pictographic}/gu) || []).filter(ch => !okSym.has(ch)))];
+    ok(!bad.length, `${f}: sin emojis (${bad.join(" ")})`);
+    ok(!/[▶◀](?!︎)/u.test(txt), `${f}: ▶ y ◀ como texto`);
+  }
+  for (const u of M.course.units) ok(html.includes(`id="i-${u.icon}"`), `ícono de la unidad ${u.title}: ${u.icon}`);
+  for (const m of html.matchAll(/icon: "([\w-]+)"/g)) ok(html.includes(`id="i-${m[1]}"`), `ícono del gimnasio: ${m[1]}`);
   // los ids de los ejercicios del gimnasio existen
   for (const m of html.matchAll(/gen: "(\w+)"/g)) ok(M.gens[m[1]], `gimnasio: generador ${m[1]}`);
 }

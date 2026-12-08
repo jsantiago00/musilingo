@@ -7,7 +7,7 @@
      notas "midi:duración" (en negras) o "r:duración" para un silencio; ";n" muestra el nombre de cada nota. */
 (function () {
   const M = window.Musi;
-  const pl = (spec, label) => `<button class="pl" data-play="${spec}">▶ ${label}</button>`;
+  const pl = (spec, label) => `<button class="pl" data-play="${spec}">▶︎ ${label}</button>`;
   const stf = spec => `<button class="stx" data-staff="${spec}" aria-label="Escuchar el pentagrama"></button>`;
   const ASC = ["asc"];
 
@@ -15,7 +15,7 @@
     units: [
       /* ============ 1 ============ */
       {
-        id: "u-altura", title: "Agudo y grave", icon: "🎚️", color: "#5B4BDB",
+        id: "u-altura", title: "Agudo y grave", icon: "hilo", color: "#5B4BDB",
         blurb: "Lo primero: darte cuenta de si una nota sube o baja, y llevar tu voz a una nota.",
         lessons: [
           {
@@ -71,7 +71,7 @@ ${stf("g;0;;64:1,65:1,67:1,69:1,71:1,72:1,74:1,76:1,77:1;n")}
       },
       /* ============ 2 ============ */
       {
-        id: "u-int1", title: "Intervalos I", icon: "↕️", color: "#1FA866",
+        id: "u-int1", title: "Intervalos I", icon: "int", color: "#1FA866",
         blurb: "La distancia entre dos notas. Es la base de todo: melodías, acordes y escalas.",
         lessons: [
           {
@@ -136,7 +136,7 @@ ${stf("g;0;;60:2,67:2,60:2,72:2;n")}
       },
       /* ============ 3 ============ */
       {
-        id: "u-int2", title: "Intervalos II", icon: "🧗", color: "#E0A21B",
+        id: "u-int2", title: "Intervalos II", icon: "mountain", color: "#E0A21B",
         blurb: "Sextas, séptimas, el tritono, intervalos para abajo y a la vez. Y cantarlos.",
         lessons: [
           {
@@ -199,7 +199,7 @@ ${stf("g;0;4/4;67:4,67:2,67:2,67:1,67:1,67:1,67:1")}
       },
       /* ============ 4 ============ */
       {
-        id: "u-grados", title: "Grados de la escala", icon: "🏠", color: "#FF8A1F",
+        id: "u-grados", title: "Grados de la escala", icon: "house", color: "#FF8A1F",
         blurb: "La clave para sacar canciones de oído: reconocer cada nota según su función en la tonalidad.",
         lessons: [
           {
@@ -221,7 +221,7 @@ ${stf("g;0;4/4;67:4,67:2,67:2,67:1,67:1,67:1,67:1")}
           {
             id: "pe-5", staff: true, title: "Leé antes de escuchar", n: 8,
             intro: `<p>Este es el ejercicio clave para leer: <b>mirá la partitura e imaginá cómo suena</b> antes de escucharla. Si podés, cantala por lo bajo.</p>
-<p>Después tocá ▶. A veces suena tal cual está escrita y a veces cambia una nota: tenés que decir cuál.</p>
+<p>Después tocá ▶︎. A veces suena tal cual está escrita y a veces cambia una nota: tenés que decir cuál.</p>
 <p><b>Método:</b> la primera nota siempre es la escrita. Desde ahí, seguí con el dedo: ¿la que suena sube o baja como la que ves?</p>`,
             ex: [{ gen: "readMatch", p: { len: 3, degs: [0, 1, 2, 3, 4], maxLeap: 2 }, w: 1 }, { gen: "readMatch", p: { len: 4, degs: [0, 1, 2, 3, 4, 5, 6, 7], maxLeap: 2 }, w: 2 }]
           },
@@ -250,7 +250,7 @@ ${stf("g;5;;65:1,67:1,69:1,70:1,72:1,74:1,76:1,77:1;n")}
       },
       /* ============ 5 ============ */
       {
-        id: "u-acordes", title: "Acordes", icon: "🎹", color: "#E5484D",
+        id: "u-acordes", title: "Acordes", icon: "chord", color: "#E5484D",
         blurb: "Tres o más notas a la vez. Reconocer su tipo te deja acompañar cualquier tema.",
         lessons: [
           {
@@ -300,7 +300,7 @@ ${stf("g;0;4/4;69:1,r:1,69:1,r:1,69:2,r:2")}`,
       },
       /* ============ 6 ============ */
       {
-        id: "u-escalas", title: "Escalas y modos", icon: "🪜", color: "#0EA5B7",
+        id: "u-escalas", title: "Escalas y modos", icon: "stairs", color: "#0EA5B7",
         blurb: "El «idioma» de una canción: qué notas usa y qué color le dan.",
         lessons: [
           {
@@ -340,7 +340,7 @@ ${stf("g;0;4/4;69:1,r:1,69:1,r:1,69:2,r:2")}`,
       },
       /* ============ 7 ============ */
       {
-        id: "u-armonia", title: "Armonía de oído", icon: "🎸", color: "#8B5CF6",
+        id: "u-armonia", title: "Armonía de oído", icon: "guitar", color: "#8B5CF6",
         blurb: "Reconocer los acordes de una canción por su función: lo que necesitás para tocar de oído.",
         lessons: [
           {
@@ -382,7 +382,7 @@ ${stf("f;0;;57:2,59:2,60:2;n")}`,
       },
       /* ============ 8 ============ */
       {
-        id: "u-dictado", title: "Dictado melódico", icon: "📝", color: "#16A34A",
+        id: "u-dictado", title: "Dictado melódico", icon: "pencil", color: "#16A34A",
         blurb: "Escuchar una melodía y escribirla: el paso final para sacar canciones de oído.",
         lessons: [
           {

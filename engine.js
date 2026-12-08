@@ -579,7 +579,7 @@
     const nm = (mel, i) => M.spellName(tonic + M.degreeSt(mel[i]), key);
     return {
       kind: "choice", cat: "pen", item: `pen:igual:${len}`, noAuto: true, noConf: true,
-      prompt: "Leé la melodía e imaginá cómo suena. Después tocá ▶: ¿suena lo que está escrito?",
+      prompt: "Leé la melodía e imaginá cómo suena. Después tocá ▶︎: ¿suena lo que está escrito?",
       score: melScore(base, tonic, key), zoom: 1.7,
       play: optPlay[answer], answer, optPlay, changed: answer === "eq" ? null : +answer - 1,
       options: ids.map(id => ({ id, label: id === "eq" ? "Suena igual" : `Cambia la ${id}ª nota` })),

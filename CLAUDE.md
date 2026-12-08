@@ -82,6 +82,10 @@ Para ver la UI: `python -m http.server 4173` y abrir `http://127.0.0.1:4173/`. E
 
 Copiado de efecen. Arriba de 960 px la barra de abajo pasa a ser una columna a la izquierda (con el logo), y `body.has-nav` (lo pone `route`, menos en `#/jugar` y `#/fin`) ensancha la pantalla hasta 1180 px; `.screen.narrow` (lección, herramientas, ajustes, configuración del gimnasio) queda en 860 px, y los ejercicios en 780 px. Cada `.screen` es un container: el inicio pasa a dos columnas (`.home-grid`: el camino a la izquierda; meta, seguir, repaso y «Tu camino» a la derecha, fija) desde 900 px de pantalla, y `.gym-grid`, `.masonry` y `.stat-grid` se abren en columnas desde 700 px. En el celu `.home-grid`, `.home-side` y `.home-main` son `display: contents`, así que el orden es el de siempre.
 
+## Íconos
+
+Sin emojis: cada unidad (`icon` en `content/curso.js`), cada ejercicio de Practicar (`GYM[...].icon`) y los nodos de canto y pentagrama usan dibujos propios, `<symbol id="i-NOMBRE">` en el sprite de `index.html` (24×24, trazo 2,2 redondeado, como los del menú), con `ic("NOMBRE")`. Los símbolos musicales (♯ ♭ ♮ ♩ ♪), ★ y ↔ van como texto; ▶ y ◀ con U+FE0E para que el celu no los muestre como emoji. Un test lo controla.
+
 ## Decisiones
 
 - **Do móvil** para grados y dictado (la tónica siempre es Do), con número de grado al lado.
